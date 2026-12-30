@@ -1,7 +1,8 @@
 import { useState, type PointerEvent } from 'react'
 import { setCheckin } from './db'
 import { playDone, playUndo } from './feedback'
-import { activity, addDays, checkinId, momentum, range, toDate, weekday, type Data } from './logic'
+import { activity, addDays, areaCounts, momentum, range, streak, toDate, weekday, type Data, type Level } from './logic'
+import { LEVEL_NAMES } from './HabitBoard'
 
 const fmt = (day: string, o: Intl.DateTimeFormatOptions = { weekday: 'short', day: 'numeric', month: 'short' }) => toDate(day).toLocaleDateString('en', o)
 
@@ -52,10 +53,15 @@ function Calendar({ counts, today }: { counts: Map<string, number>; today: strin
   )
 }
 
-export function Progress({ data: { habits, checkins, tasks }, today }: { data: Data; today: string }) {
+const count = (n: number, unit: string) => `${n} ${unit}${n === 1 ? '' : 's'}`
+
+export function Progress({ data, today }: { data: Data; today: string }) {
+  const { areas, habits, checkins, tasks } = data
   const counts = activity(checkins, tasks)
   const points = momentum(habits, checkins, today).slice(-60)
-  const ticked = new Set(checkins.map(c => c.id))
+  const byArea = areaCounts(data, addDays(today, -29))
+  const areaRows = [...areas, ...(byArea.has(null) ? [{ id: null, name: 'No area', icon: '' }] : [])].map(a => ({ ...a, n: byArea.get(a.id) ?? 0 }))
+  const most = Math.max(1, ...areaRows.map(a => a.n))
   const week = range(addDays(today, -6), today)
 
   if (!habits.length && !counts.size)
@@ -74,26 +80,41 @@ export function Progress({ data: { habits, checkins, tasks }, today }: { data: D
         )}
         <section><h2>Activity</h2><Calendar counts={counts} today={today} /></section>
       </div>
+      <section>
+        <h2>Areas of life</h2>
+        <p className="hint">Habits and tasks finished in the last 30 days.</p>
+        <ul className="area-bars">
+          {areaRows.map(a => (
+            <li key={a.id}><span>{a.icon} {a.name}</span><div><i style={{ width: `${(a.n / most) * 100}%` }} /></div><span className="num">{a.n}</span></li>
+          ))}
+        </ul>
+      </section>
       {habits.length > 0 && (
         <section>
           <h2>Your habits, last 7 days</h2>
-          <p className="hint">Forgot to tick one? Press the day to fix it.</p>
+          <p className="hint">Forgot to tick one? Press the day to fix it.{habits.some(h => h.levels) && ' Press again to go up a level: half is the minimum, full is the target, yellow is the bonus.'}</p>
           <div className="table-scroll">
             <table>
-              <thead><tr><th scope="col">Habit</th>{week.map(d => <th key={d} scope="col">{d === today ? 'Today' : fmt(d, { weekday: 'short' })}</th>)}<th scope="col">Momentum</th><th scope="col">Times done</th></tr></thead>
+              <thead><tr><th scope="col">Habit</th>{week.map(d => <th key={d} scope="col">{d === today ? 'Today' : fmt(d, { weekday: 'short' })}</th>)}<th scope="col">Streak</th><th scope="col">Best</th><th scope="col">Momentum</th><th scope="col">Times done</th></tr></thead>
               <tbody>
                 {habits.map(h => {
                   const own = checkins.filter(c => c.habitId === h.id)
                   const score = Math.round(momentum([h], own, today).at(-1)?.value ?? 0)
+                  const run = streak(h, own, today)
                   return (
                     <tr key={h.id} data-color={h.color % 6}>
-                      <th scope="row">{h.name}</th>
+                      <th scope="row">{h.icon} {h.name}</th>
                       {week.map(d => {
-                        const on = ticked.has(checkinId(h.id, d))
-                        return <td key={d}><button className="dot" aria-pressed={on} aria-label={`${h.name}, ${fmt(d)}`} data-planned={h.days.includes(weekday(d))}
-                          onClick={() => { on ? playUndo() : playDone(counts.get(d) ?? 0); void setCheckin(h.id, d, !on) }} /></td>
+                        const level = own.find(c => c.day === d)?.level ?? 0
+                        const next = (h.levels ? (level + 1) % 4 : level ? 0 : 2) as Level | 0
+                        const planned = h.schedule.kind !== 'days' || h.schedule.days.includes(weekday(d))
+                        return <td key={d}><button className="dot" aria-pressed={!!level} data-level={level} data-planned={planned}
+                          aria-label={`${h.name}, ${fmt(d)}${level && h.levels ? `, ${LEVEL_NAMES[level].toLowerCase()}` : ''}`}
+                          onClick={() => { next ? playDone(counts.get(d) ?? 0, next) : playUndo(); void setCheckin(h, d, next) }} /></td>
                       })}
-                      <td><div className="meter"><span style={{ width: `${score}%` }} /></div><span className="num">{score}</span></td>
+                      <td className="num">{run.current > 0 && '🔥 '}{count(run.current, run.unit)}</td>
+                      <td className="num">{count(run.best, run.unit)}</td>
+                      <td className="score"><div className="meter"><span style={{ width: `${score}%` }} /></div><span className="num">{score}</span></td>
                       <td className="num">{own.length}</td>
                     </tr>
                   )

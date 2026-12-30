@@ -1,4 +1,5 @@
 import confetti from 'canvas-confetti'
+import type { Level } from './logic'
 
 const read = (k: string) => { try { return localStorage.getItem(k) !== 'off' } catch { return true } }
 const write = (k: string, on: boolean) => { try { localStorage.setItem(k, on ? 'on' : 'off') } catch { /* private mode */ } }
@@ -9,6 +10,7 @@ export function setPref(k: 'sound' | 'motion', on: boolean) {
   applyMotion()
 }
 export const applyMotion = () => { document.documentElement.dataset.motion = prefs.motion ? 'on' : 'off' }
+const moving = () => prefs.motion && !matchMedia('(prefers-reduced-motion: reduce)').matches
 
 let ctx: AudioContext | undefined
 // Major pentatonic: any order of notes sounds good, and each finished item climbs one step.
@@ -34,11 +36,62 @@ function pluck(freq: number, at = 0, gain = 0.22, length = 0.5) {
   } catch { /* no audio available */ }
 }
 
-export const playDone = (alreadyDone: number) => pluck(pitch(Math.min(alreadyDone, 14)))
+const STEP = 0.085, LONGEST_RUN = 8, TOP = 14
+let lastTick = 0
+/**
+ * Sound for finishing something, after `before` other things today. Ticks close together each play
+ * the next note. After a pause, the climb so far is replayed up to the new note, so the last tick of
+ * a day sounds like the end of a crescendo even hours after the first. Returns seconds until the new note.
+ */
+export function playDone(before: number, level: Level = 2): number {
+  const inFlow = Date.now() - lastTick < 5000
+  lastTick = Date.now()
+  const top = Math.min(before, TOP)
+  const run = inFlow ? 0 : Math.min(before, LONGEST_RUN - 1, top)
+  for (let i = 0; i < run; i++) pluck(pitch(top - run + i), i * STEP, 0.07 + 0.09 * (i / run), 0.3)
+  const at = run * STEP
+  pluck(pitch(top), at, 0.24, 0.6)
+  if (level === 3) [2, 4, 5].forEach((s, i) => pluck(pitch(top + s), at + 0.1 + i * 0.07, 0.15, 0.7))
+  if (run && moving())
+    [...document.querySelectorAll('.run .lit')].slice(-run).forEach((el, i) =>
+      el.animate([{ transform: 'none' }, { transform: 'scaleY(1.35)' }, { transform: 'none' }], { duration: 260, delay: i * STEP * 1000, easing: 'ease-out' }))
+  return at
+}
 export const playUndo = () => pluck(196, 0, 0.12, 0.2)
-export function celebrate() {
-  [0, 2, 3, 5, 7].forEach((s, i) => pluck(pitch(s), 0.16 + i * 0.09, 0.2, 0.9))
-  if (prefs.motion)
-    void confetti({ particleCount: 130, spread: 100, startVelocity: 42, origin: { y: 0.35 }, disableForReducedMotion: true,
-      colors: ['#2F5BEA', '#C2500A', '#0F8060', '#C8307F', '#FFC72E', '#7A3FE0'] })
+
+const CHEERS: Record<Level, string[]> = { 1: ['👍', '👏'], 2: ['👍', '🙌', '✨', '👏', '😎'], 3: ['🤩', '🚀', '🔥', '⚡', '🏆'] }
+/** Emojis that float up from what was just pressed: more of them, and livelier, at higher levels. */
+export function cheer(from: Element, level: Level, delay = 0, own = '') {
+  if (!moving()) return
+  const box = from.getBoundingClientRect(), pool = [...CHEERS[level]].sort(() => Math.random() - 0.5)
+  const emojis = [...(own ? [own] : []), ...pool].slice(0, { 1: 1, 2: 3, 3: 6 }[level])
+  emojis.forEach((e, i) => {
+    const el = document.createElement('span')
+    el.className = 'float'
+    el.textContent = e
+    el.setAttribute('aria-hidden', 'true')
+    el.style.left = `${box.left + box.width / 2}px`
+    el.style.top = `${box.top + box.height / 3}px`
+    document.body.append(el)
+    const side = (i - (emojis.length - 1) / 2) * 34 + (Math.random() - 0.5) * 16, rise = 90 + Math.random() * 60, tilt = (Math.random() - 0.5) * 50
+    const at = (x: number, y: number, s: number, r: number) => `translate(-50%, -50%) translate(${x}px, ${y}px) scale(${s}) rotate(${r}deg)`
+    el.animate([
+      { transform: at(0, 0, 0.2, 0), opacity: 0 },
+      { transform: at(side * 0.7, -rise * 0.5, 1.35, -tilt), opacity: 1, offset: 0.3 },
+      { transform: at(side, -rise * 0.8, 1, tilt), opacity: 1, offset: 0.7 },
+      { transform: at(side * 1.1, -rise, 0.9, tilt), opacity: 0 },
+    ], { duration: 1150, delay: delay * 1000 + i * 50, easing: 'ease-out', fill: 'both' }).onfinish = () => el.remove()
+  })
+}
+
+/** Everything planned for today is done. */
+export function celebrate(delay: number) {
+  [0, 2, 3, 5, 7].forEach((s, i) => pluck(pitch(s), delay + 0.16 + i * 0.09, 0.2, 0.9))
+  if (!moving()) return
+  setTimeout(() => {
+    const shared = { spread: 100, startVelocity: 42, origin: { y: 0.35 }, disableForReducedMotion: true }
+    void confetti({ ...shared, particleCount: 100, colors: ['#2F5BEA', '#C2500A', '#0F8060', '#C8307F', '#FFC72E', '#7A3FE0'] })
+    const shapes = ['👍', '🎉', '🥳', '⭐'].map(text => confetti.shapeFromText({ text, scalar: 2.6 }))
+    void confetti({ ...shared, particleCount: 24, scalar: 2.6, flat: true, shapes })
+  }, delay * 1000)
 }

@@ -48,7 +48,7 @@ export function App() {
         )}
         {result?.data && page === 'Today' && <Today data={result.data} today={today} notify={notify} />}
         {result?.data && page === 'Progress' && <Progress data={result.data} today={today} />}
-        {result?.data && page === 'Settings' && <Settings notify={notify} />}
+        {result?.data && page === 'Settings' && <Settings areas={result.data.areas} notify={notify} />}
       </main>
       <div className="notice-area" role="status">
         {notice && (
