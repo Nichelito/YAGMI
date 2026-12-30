@@ -6,53 +6,12 @@ import {
 import { arrayMove, rectSortingStrategy, SortableContext, useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { arrangeHabits } from './db'
-import { standing, streak, type Area, type Checkin, type Habit, type Level } from './logic'
+import type { Habit } from './logic'
+import { useApp } from './app-context'
+import { HabitPad } from './HabitPad'
 
-export const LEVEL_NAMES = { 1: 'Minimum', 2: 'Target', 3: 'Bonus' } as const
-const LEVELS: Level[] = [1, 2, 3]
 const NONE = 'none'
 const zone = (areaId: string) => `zone:${areaId}`
-
-interface PadProps { habit: Habit; own: Checkin[]; today: string; onLevel: (h: Habit, level: Level | 0, from: Element) => void; onEdit: (h: Habit) => void }
-
-function Pad({ habit: h, own, today, onLevel, onEdit }: PadProps) {
-  const level = own.find(c => c.day === today)?.level ?? 0
-  const { due, count, times } = standing(h, own, today)
-  const run = streak(h, own, today)
-  const period = h.schedule.kind
-  const met = period !== 'days' && count >= times
-  const quiet = !level && (period === 'days' ? !due : met)
-  const facts = [
-    level && h.levels ? `${LEVEL_NAMES[level]}: ${h.levels.amounts[level - 1]} ${h.levels.unit}` : '',
-    period !== 'days' ? `${count} of ${times} this ${period}` : quiet ? 'Not planned today' : '',
-  ].filter(Boolean)
-
-  return (
-    <div className="pad" data-color={h.color % 6} data-level={level} data-quiet={quiet}>
-      <button className="pad-main" aria-pressed={!!level} onClick={e => onLevel(h, level ? 0 : 2, e.currentTarget)}>
-        <span className="pad-top">
-          {h.icon && <span className="pad-icon" aria-hidden="true">{h.icon}</span>}
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12.5 9.5 18 20 6.5" pathLength={1} /></svg>
-        </span>
-        <span className="pad-name">{h.name}</span>
-        {facts.map(f => <span key={f} className="pad-fact">{f}</span>)}
-        {run.current > 1 && <span className="pad-fact">🔥 {run.current} {run.unit}s in a row</span>}
-      </button>
-      {h.levels && (
-        <div className="levels" role="group" aria-label={`How much, in ${h.levels.unit || 'your unit'}`}>
-          {LEVELS.map(l => (
-            <button key={l} aria-pressed={level === l} data-reached={level >= l} title={`${LEVEL_NAMES[l]}: ${h.levels!.amounts[l - 1]} ${h.levels!.unit}`}
-              aria-label={`${h.name}, ${LEVEL_NAMES[l].toLowerCase()}, ${h.levels!.amounts[l - 1]} ${h.levels!.unit}`}
-              onClick={e => onLevel(h, level === l ? 0 : l, e.currentTarget)}>{h.levels!.amounts[l - 1]}</button>
-          ))}
-        </div>
-      )}
-      <button className="pad-edit" aria-label={`Edit ${h.name}`} title="Edit" onClick={() => onEdit(h)}>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="19" cy="12" r="2" /></svg>
-      </button>
-    </div>
-  )
-}
 
 function Slot({ id, children }: { id: string; children: ReactNode }) {
   // Pointer only: "Move earlier" and "Move later" in the edit window do the same from the keyboard.
@@ -71,8 +30,9 @@ const detect: CollisionDetection = args => {
   return under.length ? under : closestCenter(args)
 }
 
-export function HabitBoard({ habits, areas, own, today, onLevel, onEdit }:
-  { habits: Habit[]; areas: Area[]; own: (id: string) => Checkin[] } & Omit<PadProps, 'habit' | 'own'>) {
+/** All habits by area, for the chosen day. Drag to reorder or to change area. */
+export function HabitBoard({ day, onEdit }: { day: string; onEdit: (h: Habit) => void }) {
+  const { habits, areas } = useApp().data
   const [draft, setDraft] = useState<Groups | null>(null)
   const [active, setActive] = useState<string | null>(null)
   const sensors = useSensors(
@@ -89,7 +49,7 @@ export function HabitBoard({ habits, areas, own, today, onLevel, onEdit }:
   const placeOf = (g: Groups, id: string) => Object.keys(g).find(k => g[k].includes(id))
   const pad = (id: string) => {
     const h = byId.get(id)
-    return h && <Pad habit={h} own={own(id)} today={today} onLevel={onLevel} onEdit={onEdit} />
+    return h && <HabitPad habit={h} day={day} onEdit={() => onEdit(h)} showTotal />
   }
 
   const over = ({ active: a, over: o }: DragOverEvent) => {

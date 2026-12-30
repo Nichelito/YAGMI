@@ -3,6 +3,10 @@ import type { Level } from './logic'
 
 const read = (k: string) => { try { return localStorage.getItem(k) !== 'off' } catch { return true } }
 const write = (k: string, on: boolean) => { try { localStorage.setItem(k, on ? 'on' : 'off') } catch { /* private mode */ } }
+export type BarMode = 'all' | 'habits' | 'split'
+const readBar = (): BarMode => { try { const v = localStorage.getItem('yagmi-bar'); return v === 'habits' || v === 'split' ? v : 'all' } catch { return 'all' } }
+export const barMode = { value: readBar() }
+export function setBarMode(v: BarMode) { barMode.value = v; try { localStorage.setItem('yagmi-bar', v) } catch { /* private mode */ } }
 export const prefs = { sound: read('yagmi-sound'), motion: read('yagmi-motion') }
 export function setPref(k: 'sound' | 'motion', on: boolean) {
   prefs[k] = on
@@ -53,18 +57,20 @@ export function playDone(before: number, level: Level = 2): number {
   pluck(pitch(top), at, 0.24, 0.6)
   if (level === 3) [2, 4, 5].forEach((s, i) => pluck(pitch(top + s), at + 0.1 + i * 0.07, 0.15, 0.7))
   if (run && moving())
-    [...document.querySelectorAll('.run .lit')].slice(-run).forEach((el, i) =>
-      el.animate([{ transform: 'none' }, { transform: 'scaleY(1.35)' }, { transform: 'none' }], { duration: 260, delay: i * STEP * 1000, easing: 'ease-out' }))
+    document.querySelectorAll('.bar-fill').forEach(el =>
+      el.animate(Array.from({ length: run * 2 + 1 }, (_, i) => ({ transform: i % 2 ? 'scaleY(1.22)' : 'none' })), { duration: run * STEP * 1000, easing: 'ease-out' }))
   return at
 }
+/** A quiet tap for progress that isn't enough yet. */
+export const playStep = () => pluck(330, 0, 0.1, 0.25)
 export const playUndo = () => pluck(196, 0, 0.12, 0.2)
 
-const CHEERS: Record<Level, string[]> = { 1: ['👍', '👏'], 2: ['👍', '🙌', '✨', '👏', '😎'], 3: ['🤩', '🚀', '🔥', '⚡', '🏆'] }
+const CHEERS: Record<Level, string[]> = { 0: [], 1: ['👍', '👏'], 2: ['👍', '🙌', '✨', '👏', '😎'], 3: ['🤩', '🚀', '🔥', '⚡', '🏆'] }
 /** Emojis that float up from what was just pressed: more of them, and livelier, at higher levels. */
 export function cheer(from: Element, level: Level, delay = 0, own = '') {
   if (!moving()) return
   const box = from.getBoundingClientRect(), pool = [...CHEERS[level]].sort(() => Math.random() - 0.5)
-  const emojis = [...(own ? [own] : []), ...pool].slice(0, { 1: 1, 2: 3, 3: 6 }[level])
+  const emojis = [...(own ? [own] : []), ...pool].slice(0, [0, 1, 3, 6][level])
   emojis.forEach((e, i) => {
     const el = document.createElement('span')
     el.className = 'float'

@@ -1,11 +1,13 @@
 import { useState, type ChangeEvent, type FormEvent } from 'react'
 import { addArea, editArea, exportBackup, importBackup } from './db'
-import { playDone, prefs, setPref } from './feedback'
+import { barMode, playDone, prefs, setBarMode, setPref } from './feedback'
 import { dayKey, type Area } from './logic'
-import { IconPicker } from './IconPicker'
-import type { Notice } from './App'
+import { EmojiPicker } from './EmojiPicker'
+import { Choice } from './ui'
+import { useApp } from './app-context'
 
-function AreaRow({ area, notify }: { area: Area; notify: (n: Notice) => void }) {
+function AreaRow({ area }: { area: Area }) {
+  const { notify } = useApp()
   const [name, setName] = useState(area.name)
   const save = () => {
     if (!name.trim()) setName(area.name)
@@ -17,14 +19,15 @@ function AreaRow({ area, notify }: { area: Area; notify: (n: Notice) => void }) 
   }
   return (
     <li>
-      <IconPicker value={area.icon} onPick={icon => void editArea(area.id, { icon })} label={`Icon of ${area.name}`} />
+      <EmojiPicker value={area.icon} onPick={icon => void editArea(area.id, { icon })} label={`Icon of ${area.name}`} />
       <input className="text" aria-label={`Name of ${area.name}`} value={name} maxLength={30} onChange={e => setName(e.target.value)} onBlur={save} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur() }} />
       <button className="quiet" aria-label={`Delete ${area.name}`} onClick={remove}>Delete</button>
     </li>
   )
 }
 
-function Areas({ areas, notify }: { areas: Area[]; notify: (n: Notice) => void }) {
+function Areas() {
+  const { areas } = useApp().data
   const [name, setName] = useState('')
   const [icon, setIcon] = useState('⭐')
   const submit = (e: FormEvent) => {
@@ -36,18 +39,20 @@ function Areas({ areas, notify }: { areas: Area[]; notify: (n: Notice) => void }
   return (
     <section>
       <h2>Areas of life</h2>
-      <p>Habits and tasks can each belong to one. Rename them or add your own.</p>
-      <ul className="areas">{areas.map(a => <AreaRow key={a.id} area={a} notify={notify} />)}</ul>
+      <p>Habits, tasks, projects and goals can each belong to one. Rename them or add your own.</p>
+      <ul className="areas">{areas.map(a => <AreaRow key={a.id} area={a} />)}</ul>
       <form className="areas-new" onSubmit={submit}>
-        <IconPicker value={icon} onPick={setIcon} label="Icon of the new area" />
-        <input className="text" aria-label="New area" placeholder="Learning" value={name} maxLength={30} onChange={e => setName(e.target.value)} />
+        <EmojiPicker value={icon} onPick={setIcon} label="Icon of the new area" />
+        <input className="text" aria-label="New area" placeholder="Family" value={name} maxLength={30} onChange={e => setName(e.target.value)} />
         <button className="primary">Add area</button>
       </form>
     </section>
   )
 }
 
-export function Settings({ areas, notify }: { areas: Area[]; notify: (n: Notice) => void }) {
+export function Settings() {
+  const { notify } = useApp()
+  const [bar, setBar] = useState(barMode.value)
   const [sound, setSound] = useState(prefs.sound)
   const [motion, setMotion] = useState(prefs.motion)
 
@@ -74,9 +79,13 @@ export function Settings({ areas, notify }: { areas: Area[]; notify: (n: Notice)
   return (
     <div className="settings">
       <h1>Settings</h1>
-      <Areas areas={areas} notify={notify} />
+      <Areas />
       <section>
-        <h2>Feedback</h2>
+        <h2>Progress bar</h2>
+        <Choice label="Progress bar" value={bar} onPick={v => { setBarMode(v); setBar(v) }} options={[['all', 'Habits and tasks together'], ['habits', 'Only habits'], ['split', 'One bar for each']]} />
+      </section>
+      <section>
+        <h2>Sound and animation</h2>
         <label className="switch"><input type="checkbox" checked={sound} onChange={e => { setPref('sound', e.target.checked); setSound(e.target.checked); playDone(4) }} />Sounds</label>
         <label className="switch"><input type="checkbox" checked={motion} onChange={e => { setPref('motion', e.target.checked); setMotion(e.target.checked) }} />Animations</label>
       </section>
