@@ -1,6 +1,6 @@
 # Handoff
 
-Written on December 31, 2026, for whoever continues this project, human or AI. The code it describes is the release "Faster and sturdier".
+Written on December 31, 2026, for whoever continues this project, human or AI. The code it describes is the first release with a Linux app, version 0.2.0.
 
 Read this first, then [requirements.md](requirements.md), which holds the screens, the rules and the decisions. When something changes, update these two files, so that they stay true.
 
@@ -8,7 +8,7 @@ The previous AI wrote both the code and this document. Take what is said here ab
 
 ## The plan, in this order
 
-The owner of the project, Nichelito, set this sequence. **The next step is step 3.**
+The owner of the project, Nichelito, set this sequence. **The next step is step 4,** starting with what Nichelito says about the Linux app.
 
 ### 1. Full audit of the code: done
 
@@ -20,24 +20,20 @@ Agreed and built: everything under the hood that changes no function and no layo
 
 Agreed to leave as it is: the **Dashboard**. It repeats parts of Today, and Nichelito wants to keep it that way. Nothing gets removed from a page for the sake of tidiness.
 
-Left for when the Linux app is made, because it has to do with moving and restoring data:
+Still wanted from that audit, in the browser version: settings that come along to a new device, a life statement in a backup that isn't lost when a name was typed first, and a way back to exactly what a backup holds. The Linux app solves all three in its own way, with vaults and dated copies. A list of what was recently deleted doesn't exist yet in either.
 
-- **Loading an older backup doesn't bring back what was deleted since.** The deletion counts as the latest edit. Wanted: a list of what was recently deleted, and a choice to go back to exactly what a backup holds.
-- **Settings don't come along to a new device.** Theme, menu and saved views are in the backup, but are only used if nothing was chosen yet, and closing the welcome window already counts as a choice. Keeping them with the data would solve it.
-- **A name typed in the welcome window wins over the life statement in a backup** that is loaded after it.
+### 3. The Linux app: done
 
-### 3. Choose the direction, together
-
-- Either make an installer (`.deb`) for Linux Mint, see "The Linux app" below.
-- Or continue with feedback. In that case, pick up at "The last tests that were asked for" below.
+See "The Linux app" below.
 
 ### 4. Continue
 
 Feedback, improvements, enhancements and new features. Named so far, in no fixed order:
 
 - Better note taking: a simple formatting toolbar, `.md` files, several notes on one item
-- Updates from within the app
-- Encryption of the space
+- Updates with one press. For now the Linux app says when there is a new version, and downloads it
+- Notes as `.md` files in the vault, agreed to come with the better notes
+- Encryption of the vault
 - Timers, under Tools: countdown, stopwatch, intervals (Pomodoro, Tabata, box breathing, your own)
 - Quick journal: rate the day, a note, three wins or lessons
 - Achievements
@@ -45,7 +41,7 @@ Feedback, improvements, enhancements and new features. Named so far, in no fixed
 
 ## What exists
 
-The app is live at https://nichelito.github.io/YAGMI/ and everything in "Version 1" of [requirements.md](requirements.md) is built. It runs in the browser only, and keeps its data in the browser's own storage, with a backup file to save and load.
+The app is live at https://nichelito.github.io/YAGMI/ and everything in "Version 1" of [requirements.md](requirements.md) is built. In the browser it keeps its data in the browser's own storage, with a backup file to save and load. The Linux app keeps it in a folder. The two don't share data, and Nichelito is fine with that until there is sync.
 
 How it came to be:
 
@@ -58,6 +54,7 @@ How it came to be:
 | `577e708` | The frog, windows to view and edit, goal stages, notes, saved views, menu editor, new life areas |
 | Faster and sturdier | No new functions. Fast with years of data, clear messages when something goes wrong, old conversions removed, full tests before publishing |
 | Feedback, December 31 | Three open tasks per project card, right-click on the Dashboard, a title of its own and a pin for notes, a new frog sound, habit dragging that stays put |
+| 0.2.0 | The Linux app |
 
 ### What was tested, and what wasn't
 
@@ -74,26 +71,27 @@ Everything was tried on December 31, 2026. Goals, views and the menu editor work
 - Right-click edits on the Dashboard too.
 - The first line of a note is its title, bold and with space below. Notes can be pinned from the list.
 
-## The Linux app: needs, and what is known
+## The Linux app
 
-Discussed, not decided. Nothing of it is built.
+Nichelito uses Linux Mint 22.3, Cinnamon, 64-bit, and asked for "an Obsidian vault": install it, then choose a folder or make a new one, anywhere. What it is for: certainty that the data is on their own drive, no daily export and import, and simple updates.
 
-**What Nichelito needs**
+**How it works**
 
-- To use it on Linux Mint, outside the browser, as their real space.
-- Certainty that the files are on their own drive, and can't disappear through a quirk of a browser. Without that, they won't take the app seriously.
-- No daily export and import.
-- Data that stays usable through every future update.
-- Updates that are simple enough to use the app now, while it keeps changing: downloading a new `.deb` and running it, or better, pressing "Update" in the app.
-- Encryption later, without having to start from scratch.
+- The same screens as in the browser, in a window made with Electron. The lighter Tauri was not chosen: it depends on a part of the system that is known for blank windows on some graphics cards, and everything here is tested in Chrome.
+- A vault is a folder. `desktop/vault.cjs` describes what is in it. The vault is what counts: the database in the window is only in memory, is filled from the vault at the start, and every change is written to the vault within half a second (`src/vault.ts`).
+- Files are replaced completely or not at all. A damaged file is never overwritten: the vault doesn't open, and offers its dated copies.
+- A dated copy is made before the first change of each day. Two weeks stay, and one for every month. Going back to one first keeps how it was.
+- If another computer changes the same folder, for example through Syncthing, both are put together when the app saves or gets the focus. The latest edit of an entry wins. This was only tested with files, not with a real sync program.
+- Pictures that are no longer used stay in the folder, because a dated copy may need them.
+- The only thing it does online by itself is to ask GitHub for the latest version. Links that are pasted for a picture are fetched as in the browser.
 
-**What was found**
+**To publish a new version:** raise `version` in `package.json` and push. After all tests, GitHub makes the `.deb`, installs it, uses it, and puts it on the releases page with the text of `docs/release.md`. Installed apps then say that it is there.
 
-- A trial opened the current build in a desktop window with Electron 45, without changes. It was thrown away.  No tool has been chosen.
-- Built-in updates for `.deb` files are described as a beta feature of electron-updater, and ask for the Linux password. AppImages can update without it, but on Ubuntu 24.04 they need an extra library and can run into its sandbox rules.
-- What was suggested: a folder with ordinary files that the user chooses, saving after each change, dated copies in the same folder, and encryption as a second step. A forgotten passphrase would mean lost data. Nichelito has not answered yet.
+**To test it:** `npx vite build --mode desktop`, then `xvfb-run node tests/desktop/run.mjs`. With the path of an installed program behind it, it tests that one. The vault alone is tested by `npm test`.
 
-**Still to ask:** which version of Linux Mint, and where the folder should be. A `YAGMI` folder in the home folder was suggested.
+**When the data gets a new version:** `VERSION` in `desktop/vault.cjs` goes up along with the one in `src/logic/backup.ts` (a test compares them). A vault of the version before then has to be converted when it is opened, after a copy was made. That isn't written yet, because there has been no need.
+
+**Not tested:** a real Linux Mint. It was tested on Ubuntu 24.04, which Mint 22 is built on, without a desktop around it.
 
 ## Known, and not fixed yet
 
@@ -122,7 +120,9 @@ React and TypeScript, built with Vite. The data is in IndexedDB through Dexie. N
 | `src/logic/` | The rules, without any screen: dates, habits and momentum, goals and tasks, filters, backups and data upgrades. Its tests are next to it |
 | `src/db.ts` | Everything that reads or writes the data. `watchData` gives it to the app, and reads only the tables that changed |
 | `src/leave.ts`, `update.ts`, `Boundary.tsx` | Asking before unsaved words are lost, hearing about a new version, and keeping a mistake on one page from taking down the rest |
-| `src/prefs.ts` | Settings of this device: theme, menu, saved views. Kept apart from the data |
+| `src/prefs.ts` | Theme, menu, saved views. In the browser they belong to the device, in the Linux app to the vault |
+| `desktop/` | The window of the Linux app (`main.cjs`), what the screens may ask of the computer (`preload.cjs`) and the vault (`vault.cjs`) |
+| `src/desktop.ts`, `vault.ts`, `VaultStart.tsx`, `VaultSettings.tsx` | The screens' side of it. They are left out of the browser build |
 | `src/App.tsx`, `app-context.ts` | Pages, open windows, and the actions every screen shares |
 | `src/View.tsx`, `Windows.tsx`, `*Form.tsx` | The window to view an item, and the forms to edit one |
 | `src/ListBar.tsx` | Filter, sort, group and views |

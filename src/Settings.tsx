@@ -1,7 +1,9 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react'
 import { addArea, editArea, importBackup, realignWeeks, saveProfile } from './db'
 import { playDone } from './feedback'
+import { desk } from './desktop'
 import { saveBackup } from './file'
+import { VaultPart, VersionPart } from './VaultSettings'
 import { clock, COLORS, parseTime, type Area } from './logic'
 import { useApp } from './app-context'
 import { paint } from './colors'
@@ -120,16 +122,18 @@ export function Settings() {
       </section>
       <section>
         <h2>Your data</h2>
-        <p>Everything you enter stays in this browser on this device. Clearing the browser’s site data erases it, so save a backup now and then.</p>
+        {desk ? <VaultPart /> : <p>Everything you enter stays in this browser on this device. Clearing the browser’s site data erases it, so save a backup now and then.</p>}
         {unreadable > 0 && <p className="hint">{unreadable === 1 ? 'One entry' : `${unreadable} entries`} could not be read and {unreadable === 1 ? 'is' : 'are'} left out. Nothing was deleted, and a backup keeps {unreadable === 1 ? 'it' : 'them'} too.</p>}
+        {desk && <><h3>Backup file</h3><p>One file with everything, to keep somewhere else or to load in the browser.</p></>}
         <div className="data-actions">
-          <button className="primary" onClick={() => void saveBackup()}>Save a backup</button>
+          <button className={desk ? 'secondary' : 'primary'} onClick={() => void saveBackup()}>Save a backup</button>
           <label className="file">Load a backup<input type="file" accept="application/json,.json" onChange={e => void load(e)} /></label>
         </div>
         <p className="hint">Loading merges the backup with what is here. When both have the same entry, the latest edit is kept.</p>
       </section>
       <section>
         <h2>About</h2>
+        {desk && <VersionPart />}
         <p>YAGMI is free software under the AGPL-3.0 license. <a href="https://github.com/Nichelito/YAGMI">See the source code</a></p>
       </section>
     </div>

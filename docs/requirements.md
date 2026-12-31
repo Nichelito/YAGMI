@@ -36,7 +36,6 @@ Across the app: a press opens an item and shows what it is linked to, a right-cl
 
 The order of work is in [handoff.md](handoff.md).
 
-- **On the user's own drive:** a Linux app that keeps its data as files outside the browser, without daily exports, with simple updates
 - **Encryption** of the space, first with a passphrase on the device, later perhaps with a hosted sync. Turning it on must not mean starting over
 - **Quick journal:** rate the day, a note, three wins or lessons
 - **Timers**, under Tools: countdown, stopwatch, intervals (Pomodoro, Tabata, box breathing, your own)
@@ -69,6 +68,7 @@ The order of work is in [handoff.md](handoff.md).
 - **Balance wheel:** the share of planned habits kept in each area over the last 30 days. Nice-tos can add up to 10 points.
 - **Crescendo:** ticks close together each play the next note. After a pause, the day's climb is replayed up to the new note.
 - **Pictures** are kept inside the app, shrunk to a light JPG. A small animated GIF stays as it is.
+- **On Linux, everything is in a vault:** a folder the user chooses, with files anyone can read. Every change is saved there right away, settings included. There can be several vaults, and they never mix. Before the first change of a day, the app keeps a dated copy to go back to.
 - **When something goes wrong, the app says so, briefly, and only then:** a save that failed (what was typed stays), an entry that can't be read (left out, not deleted), a page that can't be shown (the rest goes on working), a new version while the app is open. Going back with unsaved words asks first.
 - **On a phone, the main thing comes first:** habits before their charts, the day before the inbox.
 - **Data from before version 5** came from early tests and isn't read any more. From then on, everything entered survives every update.

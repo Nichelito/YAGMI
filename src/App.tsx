@@ -6,7 +6,9 @@ import { celebrate, cheer, frogRain, playDone, playStep, playUndo } from './feed
 import { AppContext, type App as Context, type Notice } from './app-context'
 import { Boundary } from './Boundary'
 import { mustStay } from './leave'
+import { desk } from './desktop'
 import { watchUpdates } from './update'
+import { keepSaved } from './vault'
 import { PAGES, usePrefs, type Page } from './prefs'
 import { Menu } from './Menu'
 import { Today } from './Today'
@@ -54,14 +56,14 @@ function usePage(): [Page, (p: Page) => void] {
 const VIEWS: Record<Page, () => React.JSX.Element> = { today: Today, dashboard: Dashboard, projects: Projects, tasks: Tasks, calendar: Calendar, vision: Vision, goals: Goals, habits: Habits, notes: Notes, settings: Settings }
 
 /** Says what just happened, on top of whatever is open. */
-function NoticeArea({ notice, onDone, update }: { notice: Notice | null; onDone: () => void; update: (() => void) | null }) {
+function NoticeArea({ notice, onDone, update }: { notice: Notice | null; onDone: () => void; update: { text: string; does: string; run: () => void; later: () => void } | null }) {
   const [host, setHost] = useState<Element>(document.body)
   // A window makes the page behind it unreachable, so the message has to be inside of it.
   useLayoutEffect(() => { const top = [...document.querySelectorAll('dialog[open]')].at(-1) ?? document.body; if (top !== host) setHost(top) })
   return createPortal(
     <div className="notice-area" role="status">
       {notice && <div className="notice"><span>{notice.text}</span>{notice.undo && <button onClick={() => { notice.undo!(); onDone() }}>Undo</button>}{notice.keep && <button onClick={onDone}>Close</button>}</div>}
-      {!notice && update && <div className="notice"><span>A new version of YAGMI is ready.</span><button onClick={() => location.reload()}>Reload</button><button onClick={update}>Later</button></div>}
+      {!notice && update && <div className="notice"><span>{update.text}</span><button onClick={update.run}>{update.does}</button><button onClick={update.later}>Later</button></div>}
     </div>, host)
 }
 type Asked = { table: 'goals' | 'visions'; id: string; from: Element }
@@ -73,11 +75,12 @@ export function App() {
   const [notice, notify] = useState<Notice | null>(null)
   const [stack, setStack] = useState<Win[]>([])
   const [asked, setAsked] = useState<Asked | null>(null)
-  const [result, setResult] = useState<Loaded | null>(null), [updated, setUpdated] = useState(false)
+  const [result, setResult] = useState<Loaded | null>(null), [updated, setUpdated] = useState<string | null>(null)
   const data = result?.data, unreadable = result?.unreadable ?? 0
   useEffect(() => watchData(setResult), [])
-  useEffect(() => watchUpdates(() => setUpdated(true)), [])
+  useEffect(() => watchUpdates(setUpdated), [])
   useEffect(() => watchFailures(outdated => notify({ keep: true, text: outdated ? 'That could not be saved, because this page is not up to date. Copy what you typed, then reload.' : 'That could not be saved. Your device may be out of space. Try again, or save a backup in Settings.' })), [])
+  useEffect(() => { if (desk) keepSaved(problem => notify(problem ? { keep: true, text: problem } : { text: 'Everything is saved in your vault again.' })) }, [])
   useEffect(() => { if (unreadable) notify({ text: `${unreadable === 1 ? 'One entry' : `${unreadable} entries`} could not be read and ${unreadable === 1 ? 'is' : 'are'} left out. Nothing was deleted. See Settings, Your data.`, keep: true }) }, [unreadable])
 
   useEffect(() => {
@@ -178,7 +181,10 @@ export function App() {
           </AppContext>
         )}
       </main>
-      <NoticeArea notice={notice} onDone={() => notify(null)} update={updated && !stack.length ? () => setUpdated(false) : null} />
+      <NoticeArea notice={notice} onDone={() => notify(null)} update={updated === null || stack.length ? null : {
+        ...(desk ? { text: `YAGMI ${updated} is ready.`, does: 'Download', run: () => { void desk!.download(); setUpdated(null); notify({ keep: true, text: 'The download opens in your browser. Then open the file to install it, and start YAGMI again.' }) } } : { text: 'A new version of YAGMI is ready.', does: 'Reload', run: () => location.reload() }),
+        later: () => setUpdated(null),
+      }} />
     </div>
   )
 }

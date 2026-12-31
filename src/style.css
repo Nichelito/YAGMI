@@ -429,3 +429,7 @@ summary { cursor: pointer; font-weight: 650 } summary span { color: var(--soft);
 :root[data-motion='off'] *, :root[data-motion='off'] *::after { animation: none !important; transition: none !important }
 @media (prefers-reduced-motion: reduce) { *, *::after { animation: none !important; transition: none !important } }
 .broken { display: grid; gap: 1rem; justify-items: start; padding-block: 2rem }
+.vault-start { display: grid; gap: 1.1rem; width: min(560px, calc(100vw - 2rem)); margin: 0 auto; padding: 3rem 0 } .vault-start .card { display: grid; gap: .9rem } .vault-start .card p { margin: 0 } .path { font-size: .92rem; color: var(--soft); overflow-wrap: anywhere } .place { justify-content: space-between; flex-wrap: nowrap } .place button { flex: none } .vault-start .field { display: grid; gap: .35rem }
+.vaults li { display: flex; align-items: center; gap: .4rem } .vaults li + li { border-top: 1px solid var(--edge) } .vaults li > button:first-child { flex: 1; min-width: 0; display: grid; gap: .1rem; padding: .6rem 0; text-align: left } .vaults li > button:first-child:hover strong { text-decoration: underline }
+.problem { color: var(--high); font-weight: 600 } .link { padding: 0; text-decoration: underline; color: inherit }
+.notice button { flex: none; white-space: nowrap }

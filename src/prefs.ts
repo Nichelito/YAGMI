@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { desk } from './desktop'
 import { PLAIN, readQuery, READY, setCalendar, type ListKind, type Query, type SavedView, type TaskSort } from './logic'
 
 // How the app looks and behaves on this device. Kept outside the database so that it is known before the first paint.
@@ -74,7 +75,7 @@ function readLists(r: Loose): Prefs['lists'] {
   return { tasks: one('tasks'), projects: one('projects'), goals: one('goals'), habits: one('habits') }
 }
 /** Keeps only what has the right shape, so that an old or edited copy can't break the app. */
-function clean(raw: unknown): Prefs {
+export function clean(raw: unknown): Prefs {
   const r = (typeof raw === 'object' && raw ? raw : {}) as Record<string, unknown>, out = { ...DEFAULTS } as Record<string, unknown>
   for (const [k, d] of Object.entries(DEFAULTS)) if (r[k] !== undefined && typeof r[k] === typeof d && Array.isArray(r[k]) === Array.isArray(d) && r[k] !== null) out[k] = r[k]
   const p = out as unknown as Prefs
@@ -91,7 +92,7 @@ function clean(raw: unknown): Prefs {
 }
 function read(): Prefs {
   try {
-    return clean(JSON.parse(localStorage.getItem(KEY) ?? 'null'))
+    return clean(JSON.parse((desk ? desk.settings : localStorage.getItem(KEY)) ?? 'null'))
   } catch { return clean(null) }
 }
 
@@ -107,15 +108,16 @@ apply()
 export const getPrefs = () => prefs
 export function setPrefs(change: Partial<Prefs>) {
   prefs = { ...prefs, ...change }
-  try { localStorage.setItem(KEY, JSON.stringify(prefs)) } catch { /* private mode */ }
+  // In the Linux app they are part of the vault, see vault.ts.
+  if (!desk) try { localStorage.setItem(KEY, JSON.stringify(prefs)) } catch { /* private mode */ }
   apply()
   listeners.forEach(l => l())
 }
 /** From a backup, on a device where nothing was chosen yet. */
 export function adoptPrefs(raw: unknown) {
   let own = null
-  try { own = localStorage.getItem(KEY) } catch { /* private mode */ }
+  try { own = desk ? desk.settings : localStorage.getItem(KEY) } catch { /* private mode */ }
   if (raw && !own) setPrefs(clean(raw))
 }
-const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l) } }
-export const usePrefs = () => useSyncExternalStore(subscribe, getPrefs)
+export const watchPrefs = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l) } }
+export const usePrefs = () => useSyncExternalStore(watchPrefs, getPrefs)

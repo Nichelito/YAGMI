@@ -1,0 +1,37 @@
+import type { Synced, TableName } from './logic'
+
+export interface VaultName { name: string; dir: string }
+export interface Update { version: string; url: string }
+/** What the Linux app offers, see desktop/preload.cjs. */
+interface Desktop {
+  version: string
+  /** The folder new vaults are suggested in. */
+  documents: string
+  recent: VaultName[]
+  vault: VaultName | null
+  settings: string | null
+  /** Why the last vault could not be opened. */
+  problem: (VaultName & { code: string; file: string }) | null
+  copies: string[]
+  update: Update | null
+  load(): Promise<Record<TableName, Synced[]>>
+  write(vault: string, table: TableName, text: string): Promise<Synced[]>
+  savePicture(vault: string, id: string, data: string): Promise<void>
+  saveSettings(vault: string, text: string): Promise<void>
+  changes(): Promise<Partial<Record<TableName, Synced[]>>>
+  listCopies(): Promise<string[]>
+  goBack(name: string): Promise<void>
+  pickFolder(): Promise<string | null>
+  kind(dir: string): Promise<'vault' | 'empty' | 'other' | 'taken' | 'missing'>
+  create(dir: string, content: { settings: string | null; tables: Record<string, Synced[]> }): Promise<void>
+  open(dir: string): Promise<void>
+  leave(): Promise<void>
+  forget(dir: string): Promise<VaultName[]>
+  showFolder(): Promise<string>
+  lookForUpdate(): Promise<Update | null>
+  download(): Promise<void>
+  onUpdate(tell: (u: Update) => void): void
+  onClose(save: () => Promise<boolean>): void
+}
+/** The computer, when this is the Linux app. In the browser there is none, and what needs it is left out of the build. */
+export const desk = import.meta.env.MODE === 'desktop' ? (window as unknown as { yagmi?: Desktop }).yagmi : undefined

@@ -29,6 +29,8 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: 1
       - run: npm test
       - run: pip install --break-system-packages playwright
       # The whole app in Chrome. A second try, because a busy machine can be too slow for a click.
@@ -42,3 +44,25 @@ jobs:
           path: dist
       - id: deployment
         uses: actions/deploy-pages@v5
+
+  # The Linux app: made, installed and used on every push. A new version number in package.json also publishes it.
+  linux:
+    needs: publish
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run deb
+      - run: sudo apt-get update -qq && sudo apt-get install -y xvfb ./release/*.deb
+      - run: xvfb-run -a node tests/desktop/run.mjs /opt/YAGMI/yagmi || xvfb-run -a node tests/desktop/run.mjs /opt/YAGMI/yagmi
+      - run: |
+          version=v$(node -p "require('./package.json').version")
+          gh release view "$version" >/dev/null 2>&1 || gh release create "$version" release/*.deb --target "$GITHUB_SHA" --title "YAGMI ${version#v} for Linux" --notes-file docs/release.md

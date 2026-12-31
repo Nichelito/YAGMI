@@ -3,11 +3,13 @@ import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 
 // Relative base: the same build works on GitHub Pages, at a domain root and inside a desktop app.
-export default defineConfig({
+// `--mode desktop` makes the screens of the Linux app. That one doesn't need to be made to work offline.
+export default defineConfig(({ mode }) => ({
   base: './',
+  build: { outDir: mode === 'desktop' ? 'dist-desktop' : 'dist' },
   plugins: [
     react(),
-    VitePWA({
+    mode !== 'desktop' && VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['icon.svg'],
       workbox: { globPatterns: ['**/*.{js,css,html,svg,png,woff2}'], maximumFileSizeToCacheInBytes: 3e6 },
@@ -23,4 +25,4 @@ export default defineConfig({
       },
     }),
   ],
-})
+}))

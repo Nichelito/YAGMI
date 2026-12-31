@@ -1,11 +1,14 @@
 import { db } from './db'
+import { desk } from './desktop'
 
 const HOUR = 3_600_000
 /**
  * Tells when a newer version of the app is there, so that a page left open can be reloaded. An older version must not
  * go on writing once a newer one has changed the data.
  */
-export function watchUpdates(tell: () => void) {
+export function watchUpdates(say: (version: string) => void) {
+  const tell = () => say('')
+  if (desk) { if (desk.update) say(desk.update.version); return desk.onUpdate(u => say(u.version)) }
   db.on('versionchange', () => { db.close(); tell(); return false })
   const worker = navigator.serviceWorker as ServiceWorkerContainer | undefined
   if (!worker) return
