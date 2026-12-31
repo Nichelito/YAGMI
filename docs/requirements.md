@@ -17,17 +17,28 @@ An app you keep coming back to because it makes your progress visible: sticking 
 
 Each screen has one job.
 
-| Screen | What it is for | Status |
+| Where | Screen | What it is for |
 |---|---|---|
-| Today | What to do today, one progress bar, tick and fill in | Done |
-| Habits | Add, organise, fill in past days, streaks, totals and graphs | Done |
-| Plan | Inbox, then day, week or next three months. Drag tasks to a day or an hour | Done |
-| Projects | Tasks that hold steps, with a deadline and progress | Done |
-| Goals | A number to reach by a date, pace, grouped by dream, can be taken further | Done |
-| Dashboard | What needs attention, balance between areas, momentum, activity | Done |
-| Settings | Areas, progress bar, sound and animation, backup | Done |
+| | Today | Any day: habits as lines, tasks, the progress bar, momentum, the week and the month |
+| | Dashboard | What needs attention, balance between areas, momentum, days on fire, activity |
+| Activity | Projects | Tasks that hold steps, and standing lists that never finish |
+| Activity | Tasks | Every task in one list, with filters, sorting and a choice of what to show |
+| Activity | Calendar | Inbox, then day, week, month or the next three months. Drag tasks to a day or an hour |
+| Structure | Vision | The life statement, and dreams with a picture and a story |
+| Structure | Goals | A number to reach by a date. Complete it, or go further with a new one |
+| Structure | Habits | Add, arrange, fill in past days, streaks, totals and graphs |
+| Top right | Settings | Name, theme, dates and times, areas, colours, menu, backup |
 
-Across the app: areas of life, emoji icons with search, sound and animation that can be turned off, dark mode, works offline after the first visit.
+Across the app: dark and light theme, emoji with search, sound and animation that can be turned off, works offline after the first visit.
+
+## Later
+
+- Quick journal: rate the day, a note, three wins or lessons
+- Timers: countdown, stopwatch, intervals (Pomodoro, Tabata, box breathing, your own)
+- Notes in Markdown, with a simple toolbar
+- Achievements
+- An encrypted space, first with a passphrase on the device, later perhaps with a hosted sync
+- Custom sub-menus
 
 ## After version 1
 
@@ -36,15 +47,19 @@ Linux desktop app (`.deb`), then Android, then sync between devices, then other 
 ## Decisions
 
 - **Browser version first**, published with GitHub Pages, so that changes can be tested within minutes.
-- **Amounts:** a habit can count something, such as pages. Reaching the target makes it done. Minimum and bonus are optional. Anything entered adds to its total, even when it wasn't enough.
-- **Momentum** moves 10% of the way towards 100 for each habit done (5% at the minimum, 15% at the bonus) and loses 10% for each miss, averaged over the habits of that day. An unfinished amount changes nothing. Today can only raise it.
-- **Progress bar:** goes from dark blue to bright green. An unfinished amount fills its part of it. The gold line below shows targets reached, the gold outline shows bonuses, for habits with levels.
-- **Balance wheel:** the share of planned habits kept in each area over the last 30 days.
-- **Tasks and projects:** a task with a step becomes a project. Unfinished tasks move along to today and say which day they come from.
-- **Goals:** "behind pace" means more than 10 points behind the share of time that has passed.
-- **One task panel** for priority, time, area, project and goal, on click and on right-click.
-- **Days per week or month:** a habit joins the day's count only once every remaining day is needed. Misses are counted when the week or month ends, and never for the one the habit was created in. Weeks start on Monday.
-- **Streaks:** any level counts. Days that aren't planned are stepped over. Weekly and monthly habits count weeks and months.
+- **Links:** vision, then goal, then project, task and habit. A linked item takes its colour, emoji and area from what it is linked to, until it is unlocked. Without a link, habits are grey.
+- **Feeding a goal:** a habit can count towards its goal, from the day it is connected. It then shares the goal's unit. Unlocking the unit stops the feeding, and what was counted stays counted.
+- **Must and Nice-to:** Musts and tasks make up the day's 100% and momentum. Nice-tos can only add, a little.
+- **How often:** daily, weekly, monthly or every few days, with the days it shows up. An amount is meant each time, or in total for the week or month. A habit counts against a day only on its last chance.
+- **Weeks of a habit:** chosen days that touch across the start of the week are one slot. A review on Sunday or Monday therefore counts once for each week.
+- **Every few days:** counted from the last time it was done. It stays until it is done, and is missed after a fifth of the interval more.
+- **Changing a habit** adds dated rules. They count from that day, and the past keeps its own. A deleted habit stays in the history.
+- **Momentum:** each Must done moves it 10% of the way towards 100 (5% at commit, 15% at the bonus). Each miss costs a tenth. Musts of a day are averaged. Today can only raise it, so it settles at the share of Musts kept.
+- **Trend:** up once today is ahead of yesterday, otherwise the direction of the last finished days. Down only after three falling days.
+- **Ranks:** 0 Hesitant, 10 Initiator, 25 Builder, 50 Relentless, 90 ON FIRE. Real quotes carry their source and were checked against it.
+- **Overdue tasks** move along to today. The days they were left open are remembered, so past days stay honest.
+- **Balance wheel:** the share of planned habits kept in each area over the last 30 days. Nice-tos can add up to 10 points.
 - **Crescendo:** ticks close together each play the next note. After a pause, the day's climb is replayed up to the new note.
-- **Areas:** Health, Relationship, Work and Fun by default. An item belongs to one area or none.
+- **Pictures** are kept inside the app, shrunk to a light JPG. A small animated GIF stays as it is.
+- **Before the data changes to a new version,** the app keeps a copy that can be saved from the settings.
 - **Ready for sync:** every record has a unique id and a last-edited time, and deletions are kept as markers. When two copies differ, the latest edit wins.

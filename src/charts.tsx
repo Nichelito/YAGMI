@@ -1,9 +1,9 @@
 import { useState, type PointerEvent } from 'react'
-import { addDays, range, toDate, weekday, type Area } from './logic'
+import { addDays, dayLetters, firstWeekday, range, shortDate, weekOf, type Area } from './logic'
 import { number } from './ui'
 
-const fmt = (day: string, o: Intl.DateTimeFormatOptions = { weekday: 'short', day: 'numeric', month: 'short' }) => toDate(day).toLocaleDateString('en', o)
-const short = (day: string) => fmt(day, { day: 'numeric', month: 'short' })
+const fmt = (day: string) => `${dayLetters(day)}, ${shortDate(day)}`
+const short = (day: string) => shortDate(day, false)
 const W = 640, H = 200, L = 40, B = 24, T = 10, R = 12
 /** Which of `n` evenly spaced points the pointer is over. */
 const over = (e: PointerEvent<SVGSVGElement>, n: number, band: boolean) => {
@@ -18,13 +18,13 @@ export function MomentumChart({ points }: { points: { day: string; value: number
   const move = (e: PointerEvent<SVGSVGElement>) => setAt(over(e, points.length, false))
   return (
     <figure className="chart">
-      <figcaption><strong>{Math.round(p.value)}</strong> {at === null ? 'today' : fmt(p.day)}</figcaption>
+      <figcaption><strong>{Math.floor(p.value)}</strong> {at === null ? 'today' : fmt(p.day)}</figcaption>
       <svg viewBox={`0 0 ${W} ${H}`} onPointerMove={move} onPointerDown={move} onPointerLeave={() => setAt(null)}
         role="img" aria-label={`Momentum from ${Math.round(points[0].value)} on ${fmt(points[0].day)} to ${Math.round(points.at(-1)!.value)} today`}>
         {[0, 50, 100].map(v => <g key={v}><line className="grid" x1={L} x2={W - R} y1={y(v)} y2={y(v)} /><text x={L - 8} y={y(v) + 4} textAnchor="end">{v}</text></g>)}
         <text x={L} y={H - 4}>{short(points[0].day)}</text>
         {points.length > 1 && <text x={W - R} y={H - 4} textAnchor="end">Today</text>}
-        <path className="line" d={points.map((q, k) => `${k ? 'L' : 'M'}${x(k)},${y(q.value)}`).join('')} />
+        <path className="trace" d={points.map((q, k) => `${k ? 'L' : 'M'}${x(k)},${y(q.value)}`).join('')} />
         {at !== null && <line className="cross" x1={x(i)} x2={x(i)} y1={T} y2={H - B} />}
         <circle cx={x(i)} cy={y(p.value)} r="5" />
       </svg>
@@ -33,20 +33,20 @@ export function MomentumChart({ points }: { points: { day: string; value: number
 }
 
 /** Amount per day, with the target as a line. */
-export function AmountChart({ days, target, unit }: { days: { day: string; amount: number }[]; target: number; unit: string }) {
+export function AmountChart({ days, target, unit }: { days: { day: string; amount: number }[]; target: number | null; unit: string }) {
   const [at, setAt] = useState<number | null>(null)
-  const top = Math.max(target * 1.15, ...days.map(d => d.amount)), slot = (W - L - R) / days.length
+  const top = Math.max((target ?? 1) * 1.15, ...days.map(d => d.amount)), slot = (W - L - R) / days.length
   const y = (v: number) => T + (1 - v / top) * (H - T - B)
   const i = at ?? days.length - 1, move = (e: PointerEvent<SVGSVGElement>) => setAt(over(e, days.length, true))
   return (
     <figure className="chart">
       <figcaption><strong>{number(days[i].amount)}</strong> {unit} {at === null ? 'today' : fmt(days[i].day)}</figcaption>
       <svg viewBox={`0 0 ${W} ${H}`} onPointerMove={move} onPointerDown={move} onPointerLeave={() => setAt(null)}
-        role="img" aria-label={`${number(days.reduce((s, d) => s + d.amount, 0))} ${unit} in the last ${days.length} days, target ${number(target)} a day`}>
+        role="img" aria-label={`${number(days.reduce((s, d) => s + d.amount, 0))} ${unit} in the last ${days.length} days${target ? `, target ${number(target)} a day` : ''}`}>
         <line className="grid" x1={L} x2={W - R} y1={y(0)} y2={y(0)} />
         {days.map((d, k) => d.amount > 0 && <rect key={d.day} className="column" data-on={at === null || k === i} x={L + k * slot + 1.5} width={slot - 3} y={y(d.amount)} height={y(0) - y(d.amount)} rx={3} />)}
-        <line className="target" x1={L} x2={W - R} y1={y(target)} y2={y(target)} />
-        <text x={L - 8} y={y(target) + 4} textAnchor="end">{number(target)}</text><text x={L - 8} y={y(0) + 4} textAnchor="end">0</text>
+        {target && <><line className="target" x1={L} x2={W - R} y1={y(target)} y2={y(target)} /><text x={L - 8} y={y(target) + 4} textAnchor="end">{number(target)}</text></>}
+        <text x={L - 8} y={y(0) + 4} textAnchor="end">0</text>
         <text x={L} y={H - 4}>{short(days[0].day)}</text><text x={W - R} y={H - 4} textAnchor="end">Today</text>
       </svg>
     </figure>
@@ -56,7 +56,7 @@ export function AmountChart({ days, target, unit }: { days: { day: string; amoun
 const WEEKS = 18
 export function Calendar({ values, today, scale, caption, hint }: { values: Map<string, number>; today: string; scale: (n: number) => number; caption: (n: number, day: string) => string; hint: string }) {
   const [hover, setHover] = useState<string | null>(null)
-  const monday = addDays(today, -((weekday(today) + 6) % 7)), days = range(addDays(monday, -7 * (WEEKS - 1)), addDays(monday, 6))
+  const last = weekOf(today), days = range(addDays(last, -7 * (WEEKS - 1)), addDays(last, 6))
   const shown = hover ?? today
   return (
     <figure className="calendar">
@@ -64,7 +64,7 @@ export function Calendar({ values, today, scale, caption, hint }: { values: Map<
       <div className="cells" role="img" aria-label={`Active on ${days.filter(d => values.get(d)).length} days in the last ${WEEKS} weeks`} onPointerLeave={() => setHover(null)}>
         {days.map(d => <span key={d} data-level={d > today ? 'future' : scale(values.get(d) ?? 0)} onPointerEnter={() => d <= today && setHover(d)} />)}
       </div>
-      <p className="hint">The last {WEEKS} weeks, Monday at the top. {hint}</p>
+      <p className="hint">The last {WEEKS} weeks, {firstWeekday() === 1 ? 'Monday' : 'Sunday'} at the top. {hint}</p>
     </figure>
   )
 }

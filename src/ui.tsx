@@ -1,7 +1,11 @@
-// Small shared pieces, so that every menu, date and field in the app looks and behaves the same.
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
-import { addDays, dayKey, nameDay, periodStart, range, toDate, type Area } from './logic'
+// Small shared pieces, so that every menu, date, window and field in the app looks and behaves the same.
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
+import { addDays, addMonths, COLORS, dayLetters, monthName, monthOf, nameDay, range, shortDate, toDate, weekOf, type Data } from './logic'
 import { spotOf, useApp, type Spot } from './app-context'
+import { fromHsv, paint, readHex, toHsv } from './colors'
+import { setPrefs, usePrefs } from './prefs'
+
+// ---- Floating panels ----
 
 /** A floating panel. Closes on Escape or a press outside, and stays inside the window. */
 export function Pop({ at, onClose, className = '', label, children }: { at: Spot; onClose: () => void; className?: string; label: string; children: ReactNode }) {
@@ -29,14 +33,14 @@ export function Pop({ at, onClose, className = '', label, children }: { at: Spot
 }
 
 /** A button that opens a panel. Pressing it again closes the panel. */
-export function PopButton({ label, className = '', panel = '', button, children }: {
-  label: string; className?: string; panel?: string; button: ReactNode; children: (close: () => void) => ReactNode
+export function PopButton({ label, className = '', panel = '', button, children, ...rest }: {
+  label: string; className?: string; panel?: string; button: ReactNode; children: (close: () => void) => ReactNode; 'aria-current'?: 'page'
 }) {
   const [at, setAt] = useState<Spot | null>(null)
   const wasOpen = useRef(false)
   return (
     <>
-      <button type="button" className={className} aria-label={label} title={label} aria-expanded={!!at}
+      <button type="button" className={className} aria-label={label} title={label} aria-expanded={!!at} {...rest}
         onPointerDown={() => { wasOpen.current = !!at }}
         onClick={e => { setAt(wasOpen.current ? null : spotOf(e.currentTarget)); wasOpen.current = false }}>{button}</button>
       {at && <Pop at={at} onClose={() => setAt(null)} className={panel} label={label}>{children(() => setAt(null))}</Pop>}
@@ -44,25 +48,29 @@ export function PopButton({ label, className = '', panel = '', button, children 
   )
 }
 
-export interface Option { id: string; name: string; icon?: string }
+export const Chevron = () => <svg className="chevron" viewBox="0 0 12 12" aria-hidden="true"><path d="m2.5 4.5 3.5 3.5 3.5-3.5" /></svg>
+export interface Option { id: string; name: string; icon?: string; group?: string }
+/** Moves between the buttons of a list with the arrow keys. */
+export const arrowKeys = (e: KeyboardEvent<HTMLElement>) => {
+  const step = { ArrowDown: 1, ArrowUp: -1 }[e.key]
+  if (!step) return
+  e.preventDefault()
+  const all = [...e.currentTarget.querySelectorAll<HTMLElement>('button, a')]
+  all[(all.indexOf(document.activeElement as HTMLElement) + step + all.length) % all.length].focus()
+}
 /** The app's own drop-down list. */
 export function Pick({ value, options, none, label, onPick }: { value: string | null; options: Option[]; none: string; label: string; onPick: (id: string | null) => void }) {
   const chosen = options.find(o => o.id === value)
-  const keys = (e: KeyboardEvent<HTMLDivElement>) => {
-    const step = { ArrowDown: 1, ArrowUp: -1 }[e.key]
-    if (!step) return
-    e.preventDefault()
-    const all = [...e.currentTarget.querySelectorAll('button')]
-    all[(all.indexOf(document.activeElement as HTMLButtonElement) + step + all.length) % all.length].focus()
-  }
   return (
-    <PopButton label={label} className={`pick ${chosen ? 'chosen' : ''}`} panel="list"
-      button={<><span>{chosen ? `${chosen.icon ?? ''} ${chosen.name}`.trim() : none}</span><svg viewBox="0 0 12 12" aria-hidden="true"><path d="m2.5 4.5 3.5 3.5 3.5-3.5" /></svg></>}>
+    <PopButton label={label} className={`pick ${chosen ? 'chosen' : ''}`} panel="list" button={<><span>{chosen ? `${chosen.icon ?? ''} ${chosen.name}`.trim() : none}</span><Chevron /></>}>
       {close => (
-        <div onKeyDown={keys}>
-          {[{ id: '', name: none }, ...options].map((o: Option) => (
-            <button type="button" key={o.id} aria-pressed={(value ?? '') === o.id} data-autofocus={(chosen?.id ?? '') === o.id || undefined}
-              onClick={() => { onPick(o.id || null); close() }}>{o.icon && <span aria-hidden="true">{o.icon}</span>}{o.name}</button>
+        <div onKeyDown={arrowKeys}>
+          {[{ id: '', name: none }, ...options].map((o: Option, i, all) => (
+            <div key={o.id}>
+              {o.group && o.group !== all[i - 1]?.group && <p className="list-group">{o.group}</p>}
+              <button type="button" aria-pressed={(chosen?.id ?? '') === o.id} data-autofocus={(chosen?.id ?? '') === o.id || undefined}
+                onClick={() => { onPick(o.id || null); close() }}>{o.icon && <span aria-hidden="true">{o.icon}</span>}{o.name}</button>
+            </div>
           ))}
         </div>
       )}
@@ -78,38 +86,145 @@ export function Choice<T extends string | number>({ value, options, label, onPic
     </div>
   )
 }
-export const AreaChoice = ({ areas, value, onPick }: { areas: Area[]; value: string | null; onPick: (id: string | null) => void }) =>
-  <Choice label="Area" value={value ?? ''} onPick={v => onPick(v || null)} options={[...areas.map(a => [a.id, `${a.icon} ${a.name}`] as const), ['', 'No area'] as const]} />
+/** Several choices out of a few. */
+export function Choices<T extends string | number>({ value, options, label, onPick }: { value: T[]; options: readonly (readonly [T, ReactNode])[]; label: string; onPick: (v: T[]) => void }) {
+  return (
+    <div className="choice" role="group" aria-label={label}>
+      {options.map(([v, text]) => <button type="button" key={v} aria-pressed={value.includes(v)} onClick={() => onPick(value.includes(v) ? value.filter(x => x !== v) : [...value, v])}>{text}</button>)}
+    </div>
+  )
+}
+export const Check = ({ on, onChange, children }: { on: boolean; onChange: (on: boolean) => void; children: ReactNode }) =>
+  <label className="switch"><input type="checkbox" checked={on} onChange={e => onChange(e.target.checked)} /><span>{children}</span></label>
 
-export const monthName = (day: string) => toDate(day).toLocaleDateString('en', { month: 'long', year: 'numeric' })
-/** A date button with a small calendar. */
-export function DayPicker({ value, onPick, label, none = 'Pick a day', max }: { value: string | null; onPick: (day: string) => void; label: string; none?: string; max?: string }) {
+export const AreaPick = ({ value, onPick, none = 'No area' }: { value: string | null; onPick: (id: string | null) => void; none?: string }) =>
+  <Pick label="Area" none={none} value={value} options={useApp().data.areas} onPick={onPick} />
+
+/** Visions and goals in one list. Values are 'v:…' and 'g:…'. */
+export const linkOptions = (data: Data, except?: string): Option[] => [
+  ...data.visions.filter(v => !v.doneDay).map(v => ({ id: `v:${v.id}`, name: v.name, icon: v.icon, group: 'Visions' })),
+  ...data.goals.filter(g => !g.doneDay || `g:${g.id}` === except).map(g => ({ id: `g:${g.id}`, name: g.name, icon: g.icon || '🎯', group: 'Goals' })),
+]
+export const linkId = (x: { visionId: string | null; goalId: string | null }) => (x.goalId ? `g:${x.goalId}` : x.visionId ? `v:${x.visionId}` : null)
+export const readLink = (id: string | null) => ({ visionId: id?.startsWith('v:') ? id.slice(2) : null, goalId: id?.startsWith('g:') ? id.slice(2) : null })
+
+// ---- Dates ----
+
+function MonthPanel({ value, max, onPick }: { value: string | null; max?: string; onPick: (day: string) => void }) {
   const { today } = useApp()
-  const [month, setMonth] = useState(`${(value ?? today).slice(0, 7)}-01`)
-  useEffect(() => setMonth(`${(value ?? today).slice(0, 7)}-01`), [value, today])
-  const shift = (n: number) => { const d = toDate(month); setMonth(dayKey(new Date(d.getFullYear(), d.getMonth() + n, 1))) }
-  const from = periodStart('week', month)
-  const name = value && nameDay(value, today)
+  const [month, setMonth] = useState(monthOf(value ?? today))
+  const from = weekOf(month)
+  return (
+    <>
+      <div className="month-head">
+        <button type="button" className="quiet" aria-label="Previous month" onClick={() => setMonth(addMonths(month, -1))}>‹</button>
+        <strong>{monthName(month)}</strong>
+        <button type="button" className="quiet" aria-label="Next month" onClick={() => setMonth(addMonths(month, 1))}>›</button>
+      </div>
+      <div className="month">
+        {range(from, addDays(from, 6)).map(d => <span key={d} aria-hidden="true">{dayLetters(d)[0]}</span>)}
+        {range(from, addDays(from, 41)).map(d => (
+          <button type="button" key={d} aria-pressed={d === value} data-today={d === today} data-out={monthOf(d) !== month} disabled={!!max && d > max} aria-label={shortDate(d)} onClick={() => onPick(d)}>{Number(d.slice(8))}</button>
+        ))}
+      </div>
+    </>
+  )
+}
+/** A date button with a small calendar. */
+export function DayPicker({ value, onPick, label, none = 'Pick a day' }: { value: string | null; onPick: (day: string) => void; label: string; none?: string }) {
+  const { today } = useApp(), name = value && nameDay(value, today)
   return (
     <PopButton label={label} className={`pick ${value ? 'chosen' : ''}`} panel="calendar-pop" button={<span>{name ? name[0].toUpperCase() + name.slice(1) : none}</span>}>
-      {close => (
-        <>
-          <div className="month-head">
-            <button type="button" className="quiet" aria-label="Previous month" onClick={() => shift(-1)}>‹</button>
-            <strong>{monthName(month)}</strong>
-            <button type="button" className="quiet" aria-label="Next month" onClick={() => shift(1)}>›</button>
-          </div>
-          <div className="month">
-            {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, i) => <span key={i} aria-hidden="true">{d}</span>)}
-            {range(from, addDays(from, 41)).map(d => (
-              <button type="button" key={d} aria-pressed={d === value} data-today={d === today} data-out={d.slice(0, 7) !== month.slice(0, 7)} disabled={!!max && d > max}
-                aria-label={toDate(d).toLocaleDateString('en', { day: 'numeric', month: 'long', year: 'numeric' })}
-                onClick={() => { onPick(d); close() }}>{Number(d.slice(8))}</button>
-            ))}
-          </div>
-        </>
-      )}
+      {close => <MonthPanel value={value} onPick={d => { onPick(d); close() }} />}
     </PopButton>
+  )
+}
+/** ‹ Today › and a calendar to jump to any day. */
+export function DayNav({ value, onPick, onStep, max, unit = 'day' }: { value: string; onPick: (day: string) => void; onStep: (by: number) => void; max?: string; unit?: string }) {
+  const { today } = useApp()
+  return (
+    <div className="day-nav" role="group" aria-label="Choose a day">
+      <button className="nav-arrow" aria-label={`Previous ${unit}`} onClick={() => onStep(-1)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 6-6 6 6 6" /></svg></button>
+      <button className="nav-today" onClick={() => onPick(today)}>Today</button>
+      <button className="nav-arrow" aria-label={`Next ${unit}`} disabled={!!max && value >= max} onClick={() => onStep(1)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 6 6 6-6 6" /></svg></button>
+      <PopButton label="Go to a day" className="nav-calendar" panel="calendar-pop"
+        button={<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="3" /><path d="M3.5 10h17M8 2.8v4M16 2.8v4" /></svg>}>
+        {close => <MonthPanel value={value} max={max} onPick={d => { onPick(d); close() }} />}
+      </PopButton>
+    </div>
+  )
+}
+export const weekdayOptions = () => { const from = weekOf('2026-03-02'); return range(from, addDays(from, 6)).map(d => [toDate(d).getDay(), dayLetters(d)] as const) }
+
+// ---- Windows ----
+
+/**
+ * A window over the page. A press outside or Escape closes it. If `value` changed since it opened, it asks first.
+ */
+export function Modal({ value, name, onClose, className = '', children }: { value?: unknown; name: string; onClose: () => void; className?: string; children: (close: () => void) => ReactNode }) {
+  const ref = useRef<HTMLDialogElement>(null), ask = useRef<HTMLDialogElement>(null), title = useId()
+  const now = JSON.stringify(value), first = useRef(now), pressed = useRef(false)
+  useEffect(() => { if (!ref.current!.open) ref.current!.showModal() }, [])
+  const request = () => { if (now === first.current) onClose(); else ask.current!.showModal() }
+  const outside = (e: { target: EventTarget; currentTarget: EventTarget; clientX: number; clientY: number }) => {
+    const r = (e.currentTarget as Element).getBoundingClientRect()
+    return e.target === e.currentTarget && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)
+  }
+  return (
+    <>
+      <dialog ref={ref} className={className} aria-label={name} onCancel={e => { if (e.target === e.currentTarget) { e.preventDefault(); request() } }}
+        onPointerDown={e => { pressed.current = outside(e) }} onClick={e => { if (pressed.current && outside(e)) request(); pressed.current = false }}>
+        {children(onClose)}
+      </dialog>
+      <dialog ref={ask} className="ask" aria-labelledby={title}>
+        <h2 id={title}>Discard your changes?</h2>
+        <p>You have unsaved changes to {name}. If you discard them, they will be lost.</p>
+        <div className="dialog-actions">
+          <button type="button" className="secondary" autoFocus onClick={() => ask.current!.close()}>Cancel</button>
+          <button type="button" className="destroy" onClick={onClose}>Discard changes</button>
+        </div>
+      </dialog>
+    </>
+  )
+}
+
+// ---- Colours ----
+
+function ColorMaker({ start, onUse }: { start: string; onUse: (hex: string) => void }) {
+  const [hsv, setHsv] = useState(() => toHsv(start))
+  const hex = fromHsv(hsv), [text, setText] = useState(hex)
+  const change = (c: Partial<typeof hsv>) => { const next = { ...hsv, ...c }; setHsv(next); setText(fromHsv(next)) }
+  const drag = (e: PointerEvent<HTMLDivElement>) => {
+    if (e.type === 'pointerdown') e.currentTarget.setPointerCapture(e.pointerId)
+    else if (!e.currentTarget.hasPointerCapture(e.pointerId)) return
+    const r = e.currentTarget.getBoundingClientRect(), f = (v: number) => Math.max(0, Math.min(1, v))
+    change({ s: f((e.clientX - r.left) / r.width), v: 1 - f((e.clientY - r.top) / r.height) })
+  }
+  const typed = readHex(text)
+  return (
+    <div className="maker">
+      <div className="maker-field" style={{ background: `linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, ${fromHsv({ h: hsv.h, s: 1, v: 1 })})` }} onPointerDown={drag} onPointerMove={drag}>
+        <i style={{ left: `${hsv.s * 100}%`, top: `${(1 - hsv.v) * 100}%`, background: hex }} />
+      </div>
+      <input type="range" className="maker-hue" aria-label="Hue" min={0} max={359} value={hsv.h} onChange={e => change({ h: Number(e.target.value) })} />
+      <div className="row">
+        <i className="maker-now" style={{ background: hex }} />
+        <input className="text" aria-label="Colour code" value={text} maxLength={7} spellCheck={false} onChange={e => { setText(e.target.value); const h = readHex(e.target.value); if (h) setHsv(toHsv(h)) }} />
+        <button type="button" className="primary" disabled={!typed} onClick={() => typed && onUse(typed)}>Use</button>
+      </div>
+    </div>
+  )
+}
+/** The ready-made colours, your own ones, and a way to make another. */
+export function ColorPick({ value, onPick }: { value: string; onPick: (hex: string) => void }) {
+  const { palette } = usePrefs(), all = [...new Set([...COLORS, ...palette, ...(value ? [value] : [])])]
+  return (
+    <div className="colors" role="group" aria-label="Colour">
+      {all.map(c => <button type="button" key={c} aria-label={c} title={c} aria-pressed={c === value} style={paint(c)} onClick={() => onPick(c)} />)}
+      <PopButton label="Make a colour" className="new-color" panel="maker-pop" button="+">
+        {close => <ColorMaker start={value || COLORS[0]} onUse={hex => { if (!COLORS.includes(hex) && !palette.includes(hex)) setPrefs({ palette: [...palette, hex] }); onPick(hex); close() }} />}
+      </PopButton>
+    </div>
   )
 }
 

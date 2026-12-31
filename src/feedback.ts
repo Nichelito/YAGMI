@@ -1,20 +1,8 @@
 import confetti from 'canvas-confetti'
 import type { Level } from './logic'
+import { getPrefs } from './prefs'
 
-const read = (k: string) => { try { return localStorage.getItem(k) !== 'off' } catch { return true } }
-const write = (k: string, on: boolean) => { try { localStorage.setItem(k, on ? 'on' : 'off') } catch { /* private mode */ } }
-export type BarMode = 'all' | 'habits' | 'split'
-const readBar = (): BarMode => { try { const v = localStorage.getItem('yagmi-bar'); return v === 'habits' || v === 'split' ? v : 'all' } catch { return 'all' } }
-export const barMode = { value: readBar() }
-export function setBarMode(v: BarMode) { barMode.value = v; try { localStorage.setItem('yagmi-bar', v) } catch { /* private mode */ } }
-export const prefs = { sound: read('yagmi-sound'), motion: read('yagmi-motion') }
-export function setPref(k: 'sound' | 'motion', on: boolean) {
-  prefs[k] = on
-  write(`yagmi-${k}`, on)
-  applyMotion()
-}
-export const applyMotion = () => { document.documentElement.dataset.motion = prefs.motion ? 'on' : 'off' }
-const moving = () => prefs.motion && !matchMedia('(prefers-reduced-motion: reduce)').matches
+const moving = () => getPrefs().motion && !matchMedia('(prefers-reduced-motion: reduce)').matches
 
 let ctx: AudioContext | undefined
 // Major pentatonic: any order of notes sounds good, and each finished item climbs one step.
@@ -22,7 +10,7 @@ const SCALE = [0, 2, 4, 7, 9]
 const pitch = (step: number) => 261.63 * 2 ** ((SCALE[step % 5] + 12 * Math.floor(step / 5)) / 12)
 
 function pluck(freq: number, at = 0, gain = 0.22, length = 0.5) {
-  if (!prefs.sound) return
+  if (!getPrefs().sound) return
   try {
     ctx ??= new AudioContext()
     if (ctx.state === 'suspended') void ctx.resume()

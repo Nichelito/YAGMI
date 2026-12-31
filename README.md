@@ -4,7 +4,7 @@ Not another todo / habit tracker.
 
 **Open the app: https://nichelito.github.io/YAGMI/**
 
-YAGMI turns habits and tasks into progress you can see and hear. It works offline, and everything you enter stays in your own browser.
+YAGMI connects your dreams to your goals, projects, tasks and habits, and turns them into progress you can see and hear. It works offline, and everything you enter stays in your own browser.
 
 What we are building, and what comes next, is in [docs/requirements.md](docs/requirements.md).
 

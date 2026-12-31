@@ -27,7 +27,7 @@ function search(all: Entry[], text: string): Entry[] {
   return all.flatMap(e => {
     if (e.emoji === text.trim()) return [{ e, rank: -1 }]
     if (!parts.every(p => e.words.some(w => w.startsWith(p)))) return []
-    return [{ e, rank: fold(e.name) === typed ? 0 : e.exact.has(typed) ? 1 : parts.every(p => e.words.includes(p)) ? 2 : fold(e.name).startsWith(typed) ? 3 : 4 }]
+    return [{ e, rank: fold(e.name) === typed ? 0 : parts.every(p => fold(e.name).split(/[^\p{L}\p{N}]+/u).includes(p)) ? 1 : e.exact.has(typed) ? 2 : fold(e.name).startsWith(typed) ? 3 : parts.every(p => e.words.includes(p)) ? 4 : 5 }]
   }).sort((a, b) => a.rank - b.rank || a.e.order - b.e.order).map(x => x.e)
 }
 
