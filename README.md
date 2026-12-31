@@ -6,7 +6,7 @@ Not another todo / habit tracker.
 
 YAGMI connects your dreams to your goals, projects, tasks and habits, and turns them into progress you can see and hear. It works offline, and everything you enter stays in your own browser.
 
-What we are building, and what comes next, is in [docs/requirements.md](docs/requirements.md).
+What we are building is in [docs/requirements.md](docs/requirements.md). Where it stands and what comes next is in [docs/handoff.md](docs/handoff.md).
 
 ## Work on the code
 
@@ -17,6 +17,7 @@ npm install
 npm run dev     # run it locally
 npm test        # check the rules
 npm run build   # make the version that gets published
+tests/browser/run.sh   # use the whole app in Chrome, needs Python with Playwright
 ```
 
 Every push to `main` is tested, then published to the link above.

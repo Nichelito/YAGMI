@@ -34,15 +34,15 @@ Across the app: a press opens an item and shows what it is linked to, a right-cl
 
 ## Later
 
-- Quick journal: rate the day, a note, three wins or lessons
-- Timers, under Tools: countdown, stopwatch, intervals (Pomodoro, Tabata, box breathing, your own)
-- Notes: a simple formatting toolbar, `.md` files, several notes on one item
-- Achievements
-- An encrypted space, first with a passphrase on the device, later perhaps with a hosted sync
+The order of work is in [handoff.md](handoff.md).
 
-## After version 1
-
-Linux desktop app (`.deb`), then Android, then sync between devices, then other users.
+- **On the user's own drive:** a Linux app that keeps its data as files outside the browser, without daily exports, with simple updates
+- **Encryption** of the space, first with a passphrase on the device, later perhaps with a hosted sync. Turning it on must not mean starting over
+- **Quick journal:** rate the day, a note, three wins or lessons
+- **Timers**, under Tools: countdown, stopwatch, intervals (Pomodoro, Tabata, box breathing, your own)
+- **Notes:** a simple formatting toolbar, `.md` files, several notes on one item
+- **Achievements**
+- Android, then sync between devices, then other users
 
 ## Decisions
 
@@ -57,6 +57,8 @@ Linux desktop app (`.deb`), then Android, then sync between devices, then other 
 - **Momentum:** each Must done moves it 10% of the way towards 100 (5% at commit, 15% at the bonus). Each miss costs a tenth. Musts of a day are averaged. Today can only raise it, so it settles at the share of Musts kept.
 - **Trend:** up once today is ahead of yesterday, otherwise the direction of the last finished days. Down only after three falling days.
 - **Ranks:** 0 Hesitant, 10 Initiator, 25 Builder, 50 Relentless, 90 ON FIRE. Real quotes carry their source and were checked against it.
+- **Clicks:** left click opens an item, or ticks it. Right-click edits it, and types an amount on a habit's day. On a phone, holding and letting go is a right-click, holding and moving drags.
+- **Life areas** to start with: Health, Work & Craft, Relationship, Learning, Spirituality, Fun. All can be changed.
 - **The frog** belongs to a day, not to a task, so no form shows it. It is always on top of its day. Unfinished, it moves along to the next day, unless that day has its own: then it is a normal overdue task. Planning the task for another day gives the frog back.
 - **Order of a day's tasks:** the frog, overdue ones, the rest, finished ones. "Due" goes by date, time, then priority. "Priority" goes by priority, date, then time.
 - **Going further** keeps the same goal and adds a stage. The card shows the last one reached, the window shows all of them on a graph.
