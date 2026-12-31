@@ -57,6 +57,7 @@ How it came to be:
 | `20a155d` | Visions, links between everything, Must and Nice-to, habits as lines, ranks and quotes, calendar, menu groups, light and dark theme |
 | `577e708` | The frog, windows to view and edit, goal stages, notes, saved views, menu editor, new life areas |
 | Faster and sturdier | No new functions. Fast with years of data, clear messages when something goes wrong, old conversions removed, full tests before publishing |
+| Feedback, December 31 | Three open tasks per project card, right-click on the Dashboard, a title of its own and a pin for notes, a new frog sound, habit dragging that stays put |
 
 ### What was tested, and what wasn't
 
@@ -64,24 +65,14 @@ Tested in Chrome, on a computer and at phone size: every feature, both themes, w
 
 Never tested: Firefox, Safari, a real phone and screen readers. Nobody has confirmed how the frog's croak sounds.
 
-## The last tests that were asked for
+## What Nichelito said about the frog release
 
-Nichelito has **not yet reviewed the release with the frog** (`577e708`). This is what was suggested to try. If step 3 goes towards feedback, resume here.
+Everything was tried on December 31, 2026. Goals, views and the menu editor work as intended, and so does the phone order. Changed after it:
 
-- **The frog:** drag it onto a task, or click it to pick from a list. Then finish that task. Does the croak sound right?
-- **Clicks:** left click opens an item with its links, graphs and note. Right-click edits it, with a single click. On a phone, hold and let go to edit.
-- **Goals:** a goal continued with "Go further" is one goal, with its stages on a graph.
-- **Notes:** under Tools. Only standalone notes show, until other kinds are ticked.
-- **Views:** the same Filter, Sort by, Group by and saved views on Projects, Tasks, Goals and Habits.
-- **Menu:** Settings, then "Edit the menu", and drag pages in and out of groups.
-
-Choices the previous AI made on its own in that release, still to be confirmed:
-
-- Clicking the frog also lets you type a new task, which becomes that day's frog.
-- Tasks have no emoji. A small coloured dot shows when a task has a colour.
-- Default life areas that had been edited were left as they were.
-- On Today, left click on a habit ticks it. Its graphs open from the Habits page.
-- Dragging to another group works only where it makes sense, so not into "Overdue".
+- The croak sounded wrong. It is now two plops and a happy run of notes. Four versions were sent to choose from (A to D, A is in the app). **Waiting for a letter.**
+- Project cards show three open tasks: the soonest due first, then the most important. "2 more" opens the window with all of them, and what is finished rests there under Completed.
+- Right-click edits on the Dashboard too.
+- The first line of a note is its title, bold and with space below. Notes can be pinned from the list.
 
 ## The Linux app: needs, and what is known
 
@@ -106,8 +97,7 @@ Discussed, not decided. Nothing of it is built.
 
 ## Known, and not fixed yet
 
-- **Dragging a habit to another area:** the groups shift during the drag, because empty ones appear. Held still for a moment, the habit can land one area lower than where it was aimed. It shows where it will land, and it was like this before.
-- **Finished things on a persistent list** stay in it for good, so a shopping list only gets longer.
+- Nothing at the moment.
 
 ## Tried and changed
 
@@ -179,3 +169,4 @@ Facts that cost time once:
 - Waiting for a timer inside a database transaction ends it early, without an error.
 - Dexie's own promises don't reach the browser's event for unhandled errors, so a failed save was silent. `watchFailures` in `src/db.ts` listens to both.
 - Rows inside a closed list still cost time. Thousands of finished tasks made the Tasks page take many seconds, so `Finished` in `src/ui.tsx` only makes them once it is open.
+- Moving a habit to another group during a drag changes the heights. The next group then slid under a pointer that stood still, went back and forth, and could break the page. Every group now grows and shrinks by one line, and nothing changes while the pointer stands still.

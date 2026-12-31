@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import {
   activity, addDays, anchorFor, areaScores, attention, clock, columns, dateSpan, daySummary, DEFAULT_AREAS, fedBy, fireDays, goalState, GREY, habitRate, isSlot, levelFor, longDate, lookOf,
   momentum, nameDay, newer, ownOf, parseBackup, parseTime, readable, placed, quarterFrom, range, replan, ruleOn, setCalendar, setFeed, standing, streak, tasksOn, toggled, total, trendOf, visionOf, weekNumber, weekOf, withRule,
-  chooseFrog, feedsNow, isFrog, groupChange, unlinked, relinked, conditions, frogDone, frogOf, goalSeries, grouped, matches, nextStage, openUnder, PLAIN, READY, readQuery, sorted, valuesOf,
+  chooseFrog, feedsNow, firstUp, isFrog, groupChange, unlinked, relinked, conditions, frogDone, frogOf, goalSeries, grouped, matches, nextStage, openUnder, PLAIN, READY, readQuery, sorted, valuesOf,
   type Checkin, type Condition, type Data, type Every, type Goal, type GoalLog, type Habit, type Level, type Measure, type Rule, type Task, type Vision,
 } from '.'
 
@@ -423,6 +423,11 @@ describe('backup', () => {
   const file = (version: number, d: object) => JSON.stringify({ app: 'yagmi', version, ...d })
   const full = () => ({ areas: DEFAULT_AREAS, visions: [vision()], habits: [habit()], checkins: [tick(D(1))], tasks: [task()], goals: [goal()], goalLogs: [log(D(2), 5)], images: [{ id: 'i', data: 'data:image/png;base64,AAAA', ...stamp }], profile: [] as object[], notes: [{ id: 'n', text: 'Hi\nthere', pinned: true, createdAt: 1, editedAt: 2, link: { table: 'habits', id: 'h' }, ...stamp }] })
   it('reads its own format', () => expect(parseBackup(file(5, full())).tables).toEqual(full()))
+  it('puts the soonest due first, then the most important, then the first added', () => {
+    const t = (id: string, x: object) => ({ ...task(), id, day: null, priority: 0, doneDay: null, start: null, ...x }) as Task
+    const all = [t('plain', { createdAt: 1 }), t('high', { priority: 3, createdAt: 9 }), t('later', { day: '2026-03-20', priority: 3 }), t('today', { day: '2026-03-10' }), t('today at nine', { day: '2026-03-10', start: 540 }), t('late', { day: '2026-03-01' }), t('second', { createdAt: 2 })]
+    expect(firstUp(all, '2026-03-10').map(x => x.id)).toEqual(['late', 'today at nine', 'today', 'later', 'high', 'plain', 'second'])
+  })
   it('says so when a backup is too old to be read', () => expect(() => parseBackup(file(4, full()))).toThrow('early test version'))
   it('tells entries it can work with from broken ones', () => {
     const f = full()

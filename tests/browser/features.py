@@ -111,6 +111,12 @@ with sync_playwright() as p:
     step('new project',f); shot('projects',full_page=True)
     def f(): g.click('.project:has-text("Plan the move") .edit'); W(300); g.fill('[aria-label="Step 1"]','Buy boxes'); g.click('[aria-label="Remove step 2"]'); g.click('dialog[open] .choice >> text="Persistent list"'); g.click('dialog[open] .primary'); W(600); x=rec('tasks','title','Plan the move'); return x['persistent'],sorted((t['title'],t['deleted']) for t in tab('tasks') if t['projectId']==x['id'])
     step('edit project steps',f)
+    def f():
+        P=g.locator('.project:has-text("Plan the move")'); see=lambda:(P.locator('.more').all_inner_texts(),P.locator('.task-title').all_inner_texts())
+        for x in ['Tape','Labels','Van','Lunch']: P.locator('.add-line input').fill(x); g.keyboard.press('Enter'); W(300)
+        r=[see()]; P.locator('.task-open:has-text("Labels")').click(button='right'); W(300); g.click('dialog[open] .choice >> text="High"'); g.click('dialog[open] .primary'); W(400); r.append(see()); shot('project-card'); P.locator('.check').first.click(); W(500); r.append(see())
+        P.locator('.more').click(); W(300); r+=[g.locator('dialog[open] .task-title').all_inner_texts()]; g.click('dialog[open] .completed summary'); W(200); r.append(g.locator('dialog[open] .completed .task-title').all_inner_texts()); shot('project-all'); g.click('dialog[open] >> text="Close"'); return r
+    step('a card shows three open tasks',f)
     # habits
     go('habits'); shot('habits',full_page=True)
     def f():
@@ -120,7 +126,10 @@ with sync_playwright() as p:
         g.click('.habit-name:has-text("Read")'); W(400); r=[g.inner_text('.view-title')]; shot('view-habit',full_page=True); g.click('dialog[open] >> text="Edit"'); W(300); g.click('text="Cancel"'); W(300); r.append(g.locator('.view-title').count()); g.click('text="Close"'); W(200); return r
     step('habit view and back from edit',f)
     def f():
-        ord=lambda:g.locator('.habit-row .line-name').all_inner_texts(); a=ord(); drag(mid(g.locator('.habit-row:has-text("Workout")'),120),mid(g.locator('.line-group:has-text("Learning") .habit-row').last,120),True); g.mouse.move(*mid(g.locator('ul .habit-row:has-text("Read")').first,120),steps=6); W(250); g.mouse.up(); W(450); h=rec('habits','id','gym'); return a,ord(),h['areaId']
+        ord=lambda:g.locator('.habit-row .line-name').all_inner_texts(); at=lambda n:g.locator('.line-group',has=g.locator(f'h3:has-text("{n}")')).locator('li').first; a=ord(); r=[]; A=mid(g.locator('.habit-row:has-text("Workout")'),120); g.mouse.move(*A); g.mouse.down(); g.mouse.move(A[0]+9,A[1]+3,steps=3); W(300)
+        names=[x[2:].strip() for x in g.locator('.line-group h3').all_inner_texts() if x!='No area']
+        for n in names+names[::-1]+['Learning']: P=mid(at(n),120); g.mouse.move(*P,steps=8); W(500); G=g.locator('.line-group',has=g.locator('[data-lifted=true]')); q=G.bounding_box(); r.append(n in G.locator('h3').inner_text() or q['y']<=P[1]<=q['y']+q['height'])
+        shot('habit-drag'); g.mouse.up(); W(450); h=rec('habits','id','gym'); return a,r,ord(),h['areaId'],g.locator('.broken').count()
     step('drag habit to an area',f)
     # calendar
     go('calendar')
@@ -133,10 +142,22 @@ with sync_playwright() as p:
     go('notes')
     def f():
         g.click('text="New note"'); W(300); g.keyboard.type('Ideas for the book'); g.keyboard.press('Enter'); g.keyboard.type('Start with the sea.'); W(700); g.click('text="New note"'); W(300); g.keyboard.type('Groceries'); W(700); r=[g.locator('.note-list strong').all_inner_texts()]
-        g.click('.note-list button:has-text("Ideas")'); W(200); g.click('text="Pin to top"'); W(300); g.click('.note-list button:has-text("Groceries")'); W(200); g.locator('.note-editor textarea').press('End'); g.keyboard.type('\nmilk'); W(700); r.append(g.locator('.note-list strong').all_inner_texts()); g.click('text="Tasks’ notes"'); W(300); r.append(g.locator('.note-list button').all_inner_texts()); shot('notes'); g.fill('[aria-label="Search notes"]','sea'); W(200); r.append(g.locator('.note-list strong').all_inner_texts()); g.fill('[aria-label="Search notes"]','')
+        g.click('.note-list button:has-text("Ideas")'); W(200); g.click('text="Pin to top"'); W(300); g.click('.note-list button:has-text("Groceries")'); W(200); g.locator('.note-title').press('End'); g.keyboard.type('\nmilk'); W(700); r.append(g.locator('.note-list strong').all_inner_texts()); g.click('text="Tasks’ notes"'); W(300); r.append(g.locator('.note-list button:first-child').all_inner_texts()); shot('notes'); g.fill('[aria-label="Search notes"]','sea'); W(200); r.append(g.locator('.note-list strong').all_inner_texts()); g.fill('[aria-label="Search notes"]','')
         g.click('.note-list button:has-text("Bring the card")'); W(200); g.click('.note-tools .tag'); W(300); r.append(g.inner_text('.view-title')); g.click('dialog[open] >> text="Close"'); W(200); g.click('.note-tools >> text="Delete"'); W(300); r.append((g.inner_text('.notice'),g.locator('.note-list li').count())); g.click('.notice button'); W(300)
         g.click('text="New note"'); W(300); go('today'); W(400); r.append(('blank left',len([n for n in tab('notes') if not n['text'].strip()]))); return r
     step('notes',f)
+    def f():
+        go('notes'); g.click('text="New note"'); W(300); g.keyboard.type('Pack the car'); g.keyboard.press('Enter'); g.keyboard.type('tent'); W(500); r=[(g.input_value('.note-title'),g.input_value('.note-body'))]; g.keyboard.press('Home'); g.keyboard.press('Backspace'); g.keyboard.type(' and '); W(500); r+=[(g.input_value('.note-title'),g.input_value('.note-body'),g.evaluate("document.activeElement.className"))]
+        g.keyboard.press('Enter'); W(500); r+=[(g.input_value('.note-title'),g.input_value('.note-body'),g.evaluate("document.activeElement.className"))]; shot('note'); return r
+    step('note title and text are one piece',f)
+    def f():
+        names=lambda:[(x.locator('strong').inner_text(),x.locator('.note-pin').get_attribute('aria-pressed')) for x in g.locator('.note-list li').all()]; last=g.locator('.note-list li').last; name=last.locator('strong').inner_text(); last.hover(); last.locator('.note-pin').click(); W(400); n=names(); r=[(name,'true') in n[:2],sum(p=='true' for _,p in n)]; shot('note-pins'); g.click(f'[aria-label="Pin {name}"]'); W(400); return r+[sum(p=='true' for _,p in names())]
+    step('pin a note from the list',f)
+    def f():
+        go('dashboard'); r=[]
+        for s in ['.attention button','.goal-lines button']: g.locator(s).first.click(button='right'); W(400); r.append(g.inner_text('dialog[open] h2')); g.keyboard.press('Escape'); W(200)
+        g.locator('.attention button').first.click(); W(300); r.append(g.locator('.view-title').count()); g.click('text="Close"'); return r
+    step('right-click on the dashboard edits',f)
 
     go('today')
     def f(): L0.locator('.task-open:has-text("Client call")').click(); W(300); g.click('dialog[open] >> text="Edit"'); W(300); g.click('text="Delete task"'); W(600); r=[g.locator('dialog[open]').count(),g.inner_text('.notice')]; g.click('.notice button'); W(500); return r+[g.locator('dialog[open]').count(),L0.locator('.task-open:has-text("Client call")').count()]

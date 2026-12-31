@@ -2,12 +2,20 @@ import { activity, areaScores, attention, daySummary, fireDays, goalIcon, goalSt
 import { useApp, type Table } from './app-context'
 import { DayBars, MomentumCard, Stretch } from './Bars'
 import { Calendar, MomentumChart, Wheel } from './charts'
+import { usePress } from './press'
+import type { ReactNode } from 'react'
 
 const TABLE: Record<Attention['kind'], Table> = { task: 'tasks', project: 'tasks', goal: 'goals', habit: 'habits' }
 const MOST = 6
 
+/** Opens and edits like everywhere else. */
+function Item({ table, id, children }: { table: Table; id: string; children: ReactNode }) {
+  const { view, edit } = useApp()
+  return <button {...usePress(() => view(table, id), () => edit(table, id))}>{children}</button>
+}
+
 export function Dashboard() {
-  const { data, today, points, view } = useApp()
+  const { data, today, points } = useApp()
   const all = attention(data, today), list = all.slice(0, MOST), scores = areaScores(data, today), { done, total } = daySummary(data, today, today).all, fire = fireDays(points)
   const goals = data.goals.map(g => ({ g, s: goalState(data, g, today) })).filter(x => x.s.status !== 'reached' && x.s.status !== 'done').slice(0, 4)
   return (
@@ -15,7 +23,7 @@ export function Dashboard() {
       <div className="page-head"><h1>{all.length ? `${all.length} ${all.length === 1 ? 'thing needs' : 'things need'} you` : 'All under control'}</h1></div>
       <div className="columns">
         <section>
-          {list.length > 0 ? <ul className="attention">{list.map(a => <li key={a.kind + a.id} data-urgent={a.urgent}><button onClick={() => view(TABLE[a.kind], a.id)}><strong>{a.icon} {a.title}</strong><span>{a.why}</span></button></li>)}</ul>
+          {list.length > 0 ? <ul className="attention">{list.map(a => <li key={a.kind + a.id} data-urgent={a.urgent}><Item table={TABLE[a.kind]} id={a.id}><strong>{a.icon} {a.title}</strong><span>{a.why}</span></Item></li>)}</ul>
             : <p className="hint">Nothing overdue, due soon or marked high priority.</p>}
           {all.length > MOST && <p className="hint">and {all.length - MOST} more in Tasks, Projects and Goals.</p>}
           <h2>Today</h2>
@@ -25,7 +33,7 @@ export function Dashboard() {
           {goals.length > 0 && (
             <>
               <h2>Goals</h2>
-              <ul className="goal-lines">{goals.map(({ g, s }) => <li key={g.id} data-status={s.status}><button onClick={() => view('goals', g.id)}><span>{goalIcon(g)} {g.name}</span><span className="num">{Math.round(s.portion * 100)}%</span></button><div className="progress-line"><i style={{ width: `${s.portion * 100}%` }} /></div></li>)}</ul>
+              <ul className="goal-lines">{goals.map(({ g, s }) => <li key={g.id} data-status={s.status}><Item table="goals" id={g.id}><span>{goalIcon(g)} {g.name}</span><span className="num">{Math.round(s.portion * 100)}%</span></Item><div className="progress-line"><i style={{ width: `${s.portion * 100}%` }} /></div></li>)}</ul>
             </>
           )}
         </section>

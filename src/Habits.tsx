@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react'
-import { closestCenter, DndContext, MeasuringStrategy, pointerWithin, type CollisionDetection, DragOverlay, type DragEndEvent, type DragOverEvent } from '@dnd-kit/core'
+import { closestCenter, DndContext, MeasuringStrategy, pointerWithin, type CollisionDetection, DragOverlay, type DragEndEvent, type DragMoveEvent, type DragOverEvent } from '@dnd-kit/core'
 import { arrayMove, SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { arrangeHabits, editHabit } from './db'
@@ -75,7 +75,7 @@ type Order = Record<string, string[]>
 function Board({ week, habits }: { week: string[]; habits: Habit[] }) {
   const { data, today } = useApp(), { group, sort } = usePrefs().lists.habits.query, manual = sort[0]?.field === 'manual' && !sort[0].down
   const [draft, setDraft] = useState<Order | null>(null)
-  const [active, setActive] = useState<string | null>(null)
+  const [active, setActive] = useState<string | null>(null), [height, setHeight] = useState(0)
   const sensors = useDrag()
   // Once the saved order arrives, it takes over from the one shown during the drag.
   useEffect(() => setDraft(null), [data.habits, group])
@@ -85,9 +85,12 @@ function Board({ week, habits }: { week: string[]; habits: Habit[] }) {
   const canMove = !!group && !!data.habits[0] && !!changeFor(data.habits[0], ''), drag = manual || canMove
   const order = draft ?? saved, by = new Map(data.habits.map(h => [h.id, h])), home = (id: string) => (id in order ? id : Object.keys(order).find(k => order[k].includes(id)))
   const row = (id: string) => { const h = by.get(id); return h && <Row habit={h} week={week} drag={drag} /> }
-  const over = ({ active: a, over: o }: DragOverEvent) => {
+  // While the pointer stands still, nothing changes, whatever moves underneath it.
+  const still = useRef<{ x: number; y: number } | null>(null)
+  const over = ({ active: a, over: o, delta }: DragOverEvent | DragMoveEvent) => {
     const id = String(a.id), from = home(id), to = o && home(String(o.id))
-    if (!from || !to || from === to || !canMove) return
+    if (!from || !to || from === to || !canMove || (still.current && Math.hypot(delta.x - still.current.x, delta.y - still.current.y) < 10)) return
+    still.current = delta
     const list = [...order[to]], i = list.indexOf(String(o!.id))
     list.splice(i < 0 ? list.length : i, 0, id)
     setDraft({ ...order, [from]: order[from].filter(x => x !== id), [to]: list })
@@ -107,14 +110,17 @@ function Board({ week, habits }: { week: string[]; habits: Habit[] }) {
     void arrangeHabits(data.habits.map(x => (shown.has(x.id) ? line.shift()! : x.id)), change ? { id, change } : undefined)
   }
   return (
-    <DndContext sensors={sensors} collisionDetection={detect} measuring={{ droppable: { strategy: MeasuringStrategy.Always } }} onDragStart={e => { setActive(String(e.active.id)); setDraft(saved) }} onDragOver={over} onDragEnd={end} onDragCancel={() => { setActive(null); setDraft(null) }}>
+    <DndContext sensors={sensors} collisionDetection={detect} measuring={{ droppable: { strategy: MeasuringStrategy.Always } }} onDragStart={e => { still.current = null; setActive(String(e.active.id)); setHeight((e.activatorEvent.target as Element | null)?.closest('li')?.offsetHeight ?? 0); setDraft(saved) }} onDragOver={over} onDragMove={over} onDragEnd={end} onDragCancel={() => { setActive(null); setDraft(null) }}>
       {groups.map(g => {
-        const ids = order[`g${g.id}`] ?? []
-        return (ids.length > 0 || (active && canMove)) && (
+        const key = `g${g.id}`, ids = order[key] ?? [], home = saved[key] ?? []
+        // During a drag, a group grows by one line when something comes in and shrinks by one when it leaves. Otherwise the
+        // next group would slide under a pointer that stands still.
+        const left = !!active && canMove && home.includes(active) && !ids.includes(active), empty = !!active && canMove && !home.length
+        return (ids.length > 0 || left || empty) && (
           <section key={g.id} className="line-group">
             {g.name && <h3>{g.icon} {g.name}</h3>}
-            <SortableContext id={`g${g.id}`} items={ids.length ? ids : [`g${g.id}`]} strategy={verticalListSortingStrategy}>
-              <ul className="lines">{ids.length ? ids.map(id => <Slot key={id} id={id} off={!drag}>{row(id)}</Slot>) : <Slot id={`g${g.id}`} off={false}><p className="drop-here">Drop it here</p></Slot>}</ul>
+            <SortableContext id={`g${g.id}`} items={left || empty ? [...ids, key] : ids} strategy={verticalListSortingStrategy}>
+              <ul className="lines">{ids.map(id => <Slot key={id} id={id} off={!drag}>{row(id)}</Slot>)}{(left || empty) && <Slot id={key} off={false}><p className="drop-here line-slot" style={{ height }}>{left ? 'Back here' : ids.length ? '' : 'Drop it here'}</p></Slot>}</ul>
             </SortableContext>
           </section>
         )

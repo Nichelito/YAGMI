@@ -21,7 +21,7 @@ Each screen has one job.
 |---|---|---|
 | | Today | Any day: habits as lines, tasks, the frog (the one thing of the day), the progress bar, momentum, the week and the month |
 | | Dashboard | What needs attention, balance between areas, momentum, days on fire, activity |
-| Activity | Projects | Tasks that hold steps, and persistent lists that never finish |
+| Activity | Projects | Tasks that hold steps, and persistent lists that never finish. A card shows the three open tasks that come first, and how many more there are |
 | Activity | Tasks | Every task in one list, in columns you choose. Press a column name to sort |
 | Activity | Calendar | Inbox, then day, week, month or the next three months. Drag tasks to a day or an hour |
 | Structure | Vision | The life statement, and dreams with a picture and a story |
@@ -64,7 +64,7 @@ The order of work is in [handoff.md](handoff.md).
 - **Going further** keeps the same goal and adds a stage. The card shows the last one reached, the window shows all of them on a graph.
 - **Completing a goal or vision with open items** asks first. Completed anyway, those items lose the link and keep their colour and area. Completed things leave the filters and rest in a closed list.
 - **Views:** groups of rules joined by "or where", rules in a group joined by "and". Today follows the sorting and grouping of Habits, not its filters. An own order can only be dragged while sorting by it. Dragging to another group changes what that group stands for.
-- **Notes** are records of their own, linked to at most one item, one per item for now. The first line is the title. Pinning doesn't count as a change.
+- **Notes** are records of their own, linked to at most one item, one per item for now. The first line is the title, and has a field of its own. Pinning doesn't count as a change.
 - **Overdue tasks** move along to today. The days they were left open are remembered, so past days stay honest.
 - **Balance wheel:** the share of planned habits kept in each area over the last 30 days. Nice-tos can add up to 10 points.
 - **Crescendo:** ticks close together each play the next note. After a pause, the day's climb is replayed up to the new note.

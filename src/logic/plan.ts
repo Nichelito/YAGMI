@@ -54,6 +54,11 @@ export function placed(t: Task, today: string): { day: string | null; start: num
   return t.day < today ? { day: today, start: null, late: true } : { day: t.day, start: t.start, late: false }
 }
 /** Adds the days a late task was left open, before its plan changes. */
+/** What to do first: the soonest due, then the most important, then in the order it was added. */
+export function firstUp(tasks: readonly Task[], today: string): Task[] {
+  const when = new Map(tasks.map(t => { const p = placed(t, today); return [t.id, t.day ? `${p.late ? t.day : p.day} ${String(p.start ?? 9999).padStart(4, '0')}` : '~'] }))
+  return [...tasks].sort((a, b) => (when.get(a.id)! < when.get(b.id)! ? -1 : when.get(a.id)! > when.get(b.id)! ? 1 : 0) || b.priority - a.priority || a.createdAt - b.createdAt)
+}
 export function replan(t: Task, change: Partial<Task>, today: string): Partial<Task> {
   const leaves = 'day' in change || 'doneDay' in change
   // A frog stays with its day: planning the task for another one hands the frog back.

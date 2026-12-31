@@ -1,7 +1,7 @@
 import { Fragment, useState, type ReactNode } from 'react'
 import { addStep, connectHabit, editVision, moveAll, reopenGoal } from './db'
 import {
-  addDays, addsUp, clock, feedsNow, goalIcon, goalOf, goalSeries, goalState, habitRate, longDate, lookOf, MOMENTS, momentum, nameDay, openUnder, ownOf, placed, range, ruleNow, shortDate, standing, streak, total, visionOf,
+  addDays, addsUp, clock, feedsNow, firstUp, goalIcon, goalOf, goalSeries, goalState, habitRate, longDate, lookOf, MOMENTS, momentum, nameDay, openUnder, ownOf, placed, range, ruleNow, shortDate, standing, streak, total, visionOf,
   type Goal, type Habit, type Task, type Vision,
 } from './logic'
 import { useApp, type Kind, type Preset, type Table } from './app-context'
@@ -111,7 +111,8 @@ function HabitView({ habit: h }: { habit: Habit }) {
 
 function TaskView({ task: t }: { task: Task }) {
   const { data, today, toggleTask } = useApp(), line = useAddLine(title => addStep(t, title))
-  const p = placed(t, today), steps = data.tasks.filter(x => x.projectId === t.id).sort((a, b) => Number(!!a.doneDay) - Number(!!b.doneDay) || a.createdAt - b.createdAt), done = steps.filter(x => x.doneDay).length
+  const p = placed(t, today), steps = data.tasks.filter(x => x.projectId === t.id), open = firstUp(steps.filter(x => !x.doneDay), today), finished = steps.filter(x => x.doneDay).sort((a, b) => b.doneDay!.localeCompare(a.doneDay!) || b.updatedAt - a.updatedAt), done = finished.length
+  const rows = (list: Task[]) => <ul className="children">{list.map(x => <li key={x.id}><TaskRow task={x} hide={{ project: true, look: !x.override }} /></li>)}</ul>
   const name = (d: string) => { const n = nameDay(d, today); return n[0].toUpperCase() + n.slice(1) }
   const facts = [
     t.doneDay ? `Done on ${shortDate(t.doneDay)}` : t.isProject ? (t.persistent ? 'Persistent list' : t.day && `Due ${nameDay(t.day, today)}`) : !t.day ? 'No day yet' : p.late ? `Overdue since ${nameDay(t.day, today)}` : t.span === 'week' ? `Some time in the week of ${shortDate(p.day!, false)}` : [name(t.day), t.start !== null && `${clock(t.start)} – ${clock(t.start + t.minutes)}`].filter(Boolean).join(', '),
@@ -121,8 +122,9 @@ function TaskView({ task: t }: { task: Task }) {
     <>
       <p className="hint" data-late={p.late && !t.doneDay}>{facts.join(' · ')}</p>
       {t.isProject && !t.persistent && steps.length > 0 && <div className="progress-line" role="progressbar" aria-label="Progress" aria-valuemin={0} aria-valuemax={steps.length} aria-valuenow={done}><i style={{ width: `${(done / steps.length) * 100}%` }} /></div>}
-      {steps.length > 0 && <ul className="children">{steps.map(x => <li key={x.id}><TaskRow task={x} hide={{ project: true, look: !x.override }} /></li>)}</ul>}
+      {open.length > 0 && rows(open)}
       {!t.projectId && !t.doneDay && <form className="add-line" onSubmit={line.submit}><input className="text" aria-label="Add a step" placeholder={t.persistent ? 'Add to the list' : t.isProject ? 'Next step' : 'Add a step, to make it a project'} value={line.text} maxLength={200} onChange={e => line.setText(e.target.value)} /></form>}
+      {done > 0 && <Finished label={<>Completed <span>{done}</span></>} items={finished}>{rows}</Finished>}
       {t.isProject && !t.persistent && (t.doneDay || (steps.length > 0 && done === steps.length)) && <button className={t.doneDay ? 'quiet' : 'primary'} onClick={e => toggleTask(t, e.currentTarget)}>{t.doneDay ? 'Reopen' : 'Finish project'}</button>}
     </>
   )

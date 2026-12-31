@@ -79,31 +79,29 @@ export function cheer(from: Element, level: Level, delay = 0, own = '') {
   })
 }
 
-/** Two short bursts of a low, rattling tone. */
-export function playCroak(delay = 0) {
+/** A drop falling in water: a pure tone that shoots up while it fades. */
+function plop(from: number, to: number, at: number, gain: number, length: number) {
   if (!getPrefs().sound) return
   try {
     ctx ??= new AudioContext()
     if (ctx.state === 'suspended') void ctx.resume()
-    for (const [at, from, to, length] of [[0, 120, 165, 0.16], [0.22, 135, 210, 0.24]]) {
-      const t = ctx.currentTime + delay + at, tone = ctx.createOscillator(), rattle = ctx.createOscillator(), depth = ctx.createGain(), throat = ctx.createBiquadFilter(), amp = ctx.createGain()
-      tone.type = 'sawtooth'
-      tone.frequency.setValueAtTime(from, t); tone.frequency.linearRampToValueAtTime(to, t + length)
-      rattle.type = 'square'; rattle.frequency.value = 38
-      throat.type = 'bandpass'; throat.Q.value = 3.2
-      throat.frequency.setValueAtTime(620, t); throat.frequency.linearRampToValueAtTime(1250, t + length)
-      amp.gain.setValueAtTime(0.0001, t); amp.gain.exponentialRampToValueAtTime(0.3, t + 0.02); amp.gain.exponentialRampToValueAtTime(0.0001, t + length)
-      const pulse = ctx.createGain()
-      pulse.gain.value = 0.55; depth.gain.value = 0.45
-      rattle.connect(depth).connect(pulse.gain)
-      tone.connect(throat).connect(pulse).connect(amp).connect(ctx.destination)
-      for (const o of [tone, rattle]) { o.start(t); o.stop(t + length + 0.05) }
-    }
+    const t = ctx.currentTime + at, tone = ctx.createOscillator(), amp = ctx.createGain()
+    tone.frequency.setValueAtTime(from, t); tone.frequency.exponentialRampToValueAtTime(to, t + length)
+    amp.gain.setValueAtTime(0.0001, t); amp.gain.exponentialRampToValueAtTime(gain, t + 0.008)
+    amp.gain.setValueAtTime(gain, t + length * 0.35); amp.gain.exponentialRampToValueAtTime(0.0001, t + length)
+    tone.connect(amp).connect(ctx.destination)
+    tone.start(t); tone.stop(t + length + 0.02)
   } catch { /* no audio available */ }
+}
+/** The frog jumps in: two plops and a happy run. */
+export function playFrog(delay = 0) {
+  plop(260, 900, delay, 0.4, 0.13)
+  plop(340, 1250, delay + 0.15, 0.34, 0.11);
+  [5, 7, 8, 10].forEach((s, i) => pluck(pitch(s), delay + 0.32 + i * 0.1, 0.2, 0.7))
 }
 /** The one thing of the day is done: it rains frogs. */
 export function frogRain(from: Element, delay = 0) {
-  playCroak(delay + 0.15)
+  playFrog(delay + 0.15)
   if (!moving()) return
   const host = from.closest('dialog') ?? document.body
   for (let i = 0; i < 34; i++) {

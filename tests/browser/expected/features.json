@@ -135,8 +135,7 @@
  "go through relations": [
   "⚒️ Work & Craft\n›\n⭐ House by the sea\n›\n🎯 Grow my newsletter",
   [
-   "Create home page",
-   "Choose a domain"
+   "Create home page"
   ],
   "House by the sea",
   "Create a website",
@@ -244,6 +243,48 @@
    ]
   ]
  ],
+ "a card shows three open tasks": [
+  [
+   [
+    "2 more"
+   ],
+   [
+    "Buy boxes",
+    "Tape",
+    "Labels"
+   ]
+  ],
+  [
+   [
+    "2 more"
+   ],
+   [
+    "Labels!!!",
+    "Buy boxes",
+    "Tape"
+   ]
+  ],
+  [
+   [
+    "1 more"
+   ],
+   [
+    "Buy boxes",
+    "Tape",
+    "Van"
+   ]
+  ],
+  [
+   "Plan the move",
+   "Buy boxes",
+   "Tape",
+   "Van",
+   "Lunch"
+  ],
+  [
+   "Labels!!!"
+  ]
+ ],
  "right-click a day": [
   1,
   44
@@ -262,14 +303,30 @@
    "Read"
   ],
   [
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true
+  ],
+  [
    "Go for a walk",
    "Deep work",
    "Write a page",
    "Call a friend",
-   "Workout",
-   "Read"
+   "Read",
+   "Workout"
   ],
-  "learning"
+  "learning",
+  0
  ],
  "frog in the week": [
   "Another? 🐸",
@@ -287,16 +344,16 @@
    "Ideas for the book"
   ],
   [
-   "📌 Ideas for the book",
+   "Ideas for the book",
    "Groceries"
   ],
   [
-   "📌 Ideas for the book\nStart with the sea.\ntoday",
+   "Ideas for the book\nStart with the sea.\ntoday",
    "Groceries\nmilk\ntoday",
    "Bring the card\n- ask about the bill\ntoday, on Dentist"
   ],
   [
-   "📌 Ideas for the book"
+   "Ideas for the book"
   ],
   "Dentist",
   [
@@ -307,6 +364,32 @@
    "blank left",
    0
   ]
+ ],
+ "note title and text are one piece": [
+  [
+   "Pack the car",
+   "tent"
+  ],
+  [
+   "Pack the car and tent",
+   "",
+   "note-title"
+  ],
+  [
+   "Pack the car and ",
+   "tent",
+   "note-body"
+  ]
+ ],
+ "pin a note from the list": [
+  true,
+  2,
+  1
+ ],
+ "right-click on the dashboard edits": [
+  "Edit project",
+  "Edit goal",
+  1
  ],
  "delete from view, undo": [
   0,
@@ -352,7 +435,7 @@
  ],
  "backup to a phone": [
   5,
-  "Backup loaded: 283 entries added or updated",
+  "Backup loaded: 288 entries added or updated",
   true,
   [
    "hold edits",

@@ -1,16 +1,19 @@
 import { addStep, editTask } from './db'
-import { GREY, lookOf, nameDay, shortDate, type Task } from './logic'
+import { firstUp, GREY, lookOf, nameDay, shortDate, type Task } from './logic'
 import { useApp } from './app-context'
 import { paint } from './colors'
 import { Grouped, ListBar, useListed } from './ListBar'
 import { Dots, PriorityMark, TaskRow, useOpenTask } from './TaskRow'
-import { useAddLine } from './ui'
+import { Chevron, useAddLine } from './ui'
+
+/** How many open tasks a card shows. The rest is one press away. */
+const SHOWN = 3
 
 function Project({ project: p }: { project: Task }) {
-  const { data, today, toggleTask, edit } = useApp()
+  const { data, today, toggleTask, edit, view } = useApp()
   const { text: step, setText: setStep, submit } = useAddLine(title => addStep(p, title))
-  const press = useOpenTask(p), look = lookOf(data, p), steps = data.tasks.filter(t => t.projectId === p.id).sort((a, b) => Number(!!a.doneDay) - Number(!!b.doneDay) || a.createdAt - b.createdAt)
-  const done = steps.filter(t => t.doneDay).length, area = data.areas.find(a => a.id === look.areaId)
+  const press = useOpenTask(p), look = lookOf(data, p), steps = data.tasks.filter(t => t.projectId === p.id), open = firstUp(steps.filter(t => !t.doneDay), today), more = open.length - SHOWN
+  const done = steps.length - open.length, area = data.areas.find(a => a.id === look.areaId)
   const facts = [
     p.persistent ? (steps.length ? `${steps.length - done} on the list` : 'Empty list') : steps.length ? `${done} of ${steps.length} steps` : 'No steps yet',
     p.doneDay ? `finished on ${shortDate(p.doneDay)}` : p.day ? `due ${nameDay(p.day, today)}` : '', look.source ? `for ${look.source}` : area?.name ?? '',
@@ -21,7 +24,8 @@ function Project({ project: p }: { project: Task }) {
       {!p.persistent && <div className="progress-line" role="progressbar" aria-label={`Progress of ${p.title}`} aria-valuemin={0} aria-valuemax={steps.length} aria-valuenow={done}><i style={{ width: `${steps.length ? (done / steps.length) * 100 : 0}%` }} /></div>}
       {!p.doneDay && (
         <>
-          <ul className="tasks">{steps.map(t => <li key={t.id}><TaskRow task={t} hide={{ project: true, look: !t.override }} /></li>)}</ul>
+          {more > 0 && <button className="quiet more" onClick={() => view('tasks', p.id)}>{more} more<Chevron /></button>}
+          <ul className="tasks">{open.slice(0, SHOWN).map(t => <li key={t.id}><TaskRow task={t} hide={{ project: true, look: !t.override }} /></li>)}</ul>
           <form className="add-line" onSubmit={submit}><input className="text" value={step} onChange={e => setStep(e.target.value)} placeholder={p.persistent ? 'Add to the list' : 'Next step'} aria-label={`Add to ${p.title}`} maxLength={200} enterKeyHint="done" /></form>
         </>
       )}
