@@ -100,7 +100,7 @@ export function Settings() {
       </section>
       <section>
         <h2>About</h2>
-        <p>YAGMI is free software under the GPL-3.0 license. <a href="https://github.com/Nichelito/YAGMI">See the source code</a></p>
+        <p>YAGMI is free software under the AGPL-3.0 license. <a href="https://github.com/Nichelito/YAGMI">See the source code</a></p>
       </section>
     </div>
   )

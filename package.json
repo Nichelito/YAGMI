@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "description": "Not another todo / habit tracker.",
-  "license": "GPL-3.0-only",
+  "license": "AGPL-3.0-only",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Nichelito/YAGMI.git"

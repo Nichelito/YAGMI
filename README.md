@@ -23,4 +23,4 @@ Every push to `main` is tested, then published to the link above.
 
 ## License
 
-[GPL-3.0](LICENSE)
+[AGPL-3.0](LICENSE). Versions published before December 31, 2026 were released under GPL-3.0.

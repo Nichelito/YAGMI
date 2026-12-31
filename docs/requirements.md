@@ -9,7 +9,7 @@ An app you keep coming back to because it makes your progress visible: sticking 
 ## Principles
 
 - **A pull you'd still be glad about in a year.** Reward what was done. No guilt. A streak can break, but the best one is kept and momentum carries on.
-- **Open source** under GPL-3.0.
+- **Open source** under AGPL-3.0: anyone who shares a modified version, or runs one as an online service, must offer its users the code.
 - **Offline first.** Data lives on the user's device.
 - **No custom artwork needed.** Animation, sound, buttons and graphs, all made in code.
 
