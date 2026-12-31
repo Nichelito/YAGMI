@@ -1,6 +1,6 @@
 // Small shared pieces, so that every menu, date, window and field in the app looks and behaves the same.
-import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
-import { addDays, addMonths, COLORS, dayLetters, monthName, monthOf, nameDay, range, shortDate, toDate, weekOf, type Data } from './logic'
+import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
+import { addDays, addMonths, COLORS, dayLetters, goalIcon, monthName, monthOf, nameDay, range, shortDate, toDate, weekOf, type Data } from './logic'
 import { spotOf, useApp, type Spot } from './app-context'
 import { fromHsv, paint, readHex, toHsv } from './colors'
 import { setPrefs, usePrefs } from './prefs'
@@ -58,14 +58,14 @@ export const arrowKeys = (e: KeyboardEvent<HTMLElement>) => {
   const all = [...e.currentTarget.querySelectorAll<HTMLElement>('button, a')]
   all[(all.indexOf(document.activeElement as HTMLElement) + step + all.length) % all.length].focus()
 }
-/** The app's own drop-down list. */
-export function Pick({ value, options, none, label, onPick }: { value: string | null; options: Option[]; none: string; label: string; onPick: (id: string | null) => void }) {
+/** The app's own drop-down list. With `action`, `none` only names the button and isn't offered. */
+export function Pick({ value, options, none, label, action = false, onPick }: { value: string | null; options: Option[]; none: string; label: string; action?: boolean; onPick: (id: string | null) => void }) {
   const chosen = options.find(o => o.id === value)
   return (
     <PopButton label={label} className={`pick ${chosen ? 'chosen' : ''}`} panel="list" button={<><span>{chosen ? `${chosen.icon ?? ''} ${chosen.name}`.trim() : none}</span><Chevron /></>}>
       {close => (
         <div onKeyDown={arrowKeys}>
-          {[{ id: '', name: none }, ...options].map((o: Option, i, all) => (
+          {[...(action ? [] : [{ id: '', name: none }]), ...options].map((o: Option, i, all) => (
             <div key={o.id}>
               {o.group && o.group !== all[i - 1]?.group && <p className="list-group">{o.group}</p>}
               <button type="button" aria-pressed={(chosen?.id ?? '') === o.id} data-autofocus={(chosen?.id ?? '') === o.id || undefined}
@@ -74,6 +74,16 @@ export function Pick({ value, options, none, label, onPick }: { value: string | 
           ))}
         </div>
       )}
+    </PopButton>
+  )
+}
+
+/** A drop-down list to choose several from. It stays open while choosing. */
+export function PickMany({ value, options, none, label, onPick }: { value: string[]; options: Option[]; none: string; label: string; onPick: (ids: string[]) => void }) {
+  const names = options.filter(o => value.includes(o.id)).map(o => o.name)
+  return (
+    <PopButton label={label} className={`pick ${names.length ? 'chosen' : ''}`} panel="list" button={<><span>{names.join(', ') || none}</span><Chevron /></>}>
+      {() => <div onKeyDown={arrowKeys}>{options.map(o => { const on = value.includes(o.id); return <button type="button" key={o.id} aria-pressed={on} onClick={() => onPick(on ? value.filter(v => v !== o.id) : [...value, o.id])}><span className="ticked" aria-hidden="true">{on ? '✓' : ''}</span>{o.icon && <span aria-hidden="true">{o.icon}</span>}{o.name}</button> })}</div>}
     </PopButton>
   )
 }
@@ -102,8 +112,8 @@ export const AreaPick = ({ value, onPick, none = 'No area' }: { value: string | 
 
 /** Visions and goals in one list. Values are 'v:…' and 'g:…'. */
 export const linkOptions = (data: Data, except?: string): Option[] => [
-  ...data.visions.filter(v => !v.doneDay).map(v => ({ id: `v:${v.id}`, name: v.name, icon: v.icon, group: 'Visions' })),
-  ...data.goals.filter(g => !g.doneDay || `g:${g.id}` === except).map(g => ({ id: `g:${g.id}`, name: g.name, icon: g.icon || '🎯', group: 'Goals' })),
+  ...data.visions.filter(v => !v.doneDay || `v:${v.id}` === except).map(v => ({ id: `v:${v.id}`, name: v.name, icon: v.icon, group: 'Visions' })),
+  ...data.goals.filter(g => !g.doneDay || `g:${g.id}` === except).map(g => ({ id: `g:${g.id}`, name: g.name, icon: goalIcon(g), group: 'Goals' })),
 ]
 export const linkId = (x: { visionId: string | null; goalId: string | null }) => (x.goalId ? `g:${x.goalId}` : x.visionId ? `v:${x.visionId}` : null)
 export const readLink = (id: string | null) => ({ visionId: id?.startsWith('v:') ? id.slice(2) : null, goalId: id?.startsWith('g:') ? id.slice(2) : null })
@@ -164,7 +174,7 @@ export const weekdayOptions = () => { const from = weekOf('2026-03-02'); return 
 export function Modal({ value, name, onClose, className = '', children }: { value?: unknown; name: string; onClose: () => void; className?: string; children: (close: () => void) => ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null), ask = useRef<HTMLDialogElement>(null), title = useId()
   const now = JSON.stringify(value), first = useRef(now), pressed = useRef(false)
-  useEffect(() => { if (!ref.current!.open) ref.current!.showModal() }, [])
+  useLayoutEffect(() => { if (!ref.current!.open) ref.current!.showModal() }, [])
   const request = () => { if (now === first.current) onClose(); else ask.current!.showModal() }
   const outside = (e: { target: EventTarget; currentTarget: EventTarget; clientX: number; clientY: number }) => {
     const r = (e.currentTarget as Element).getBoundingClientRect()

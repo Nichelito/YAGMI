@@ -1,7 +1,7 @@
 export interface Synced { id: string; updatedAt: number; deleted: boolean }
 export interface Area extends Synced { name: string; icon: string; order: number }
 
-/** How something looks. Linked items take this from what they are linked to, unless `override` is on. */
+/** How something looks. Linked items take colour and area from what they are linked to, unless `override` is on. The emoji is always their own. */
 export interface Look { icon: string; color: string; areaId: string | null }
 /** At most one of the two is set. */
 export interface Link { visionId: string | null; goalId: string | null; override: boolean }
@@ -69,9 +69,14 @@ export interface Task extends Synced, Look, Link {
   /** A list that is never finished, such as a shopping list. */
   persistent: boolean
   projectId: string | null
+  /** The day this was chosen as the one thing to do. It is shown on that day only, never as part of the task. */
+  frog: string | null
   /** Days it was planned for and left open. */
   missed: { from: string; to: string }[]
 }
+/** A target that was reached before the goal went further. */
+export interface Stage { from: number; start: string; target: number; due: string; value: number; day: string }
+/** `from`, `createdDay`, `target` and `due` describe the current stage. */
 export interface Goal extends Synced, Look {
   name: string
   visionId: string | null
@@ -84,11 +89,18 @@ export interface Goal extends Synced, Look {
   doneDay: string | null
   /** Where it stood when it was completed. */
   doneValue: number | null
+  stages: Stage[]
 }
 /** Where a goal stood on a day, by hand. `fed` is what its habits had added up to at that moment. */
 export interface GoalLog extends Synced { goalId: string; day: string; value: number; fed: number }
 
+/** What a note belongs to. Projects are tasks. */
+export interface NoteLink { table: 'visions' | 'goals' | 'habits' | 'tasks'; id: string }
+/** Every note is its own record, whether it belongs to something or stands alone. The first line is its title. */
+export interface Note extends Synced { text: string; pinned: boolean; createdAt: number; editedAt: number; link: NoteLink | null }
+
 export interface Data {
+  notes: Note[]
   areas: Area[]
   visions: Vision[]
   goals: Goal[]
@@ -100,11 +112,13 @@ export interface Data {
   tasks: Task[]
   profile: Profile | null
 }
-export const TABLES = ['areas', 'habits', 'checkins', 'tasks', 'goals', 'goalLogs', 'visions', 'images', 'profile'] as const
+export const TABLES = ['areas', 'habits', 'checkins', 'tasks', 'goals', 'goalLogs', 'visions', 'images', 'profile', 'notes'] as const
 export type TableName = (typeof TABLES)[number]
 
 export const GREY = '#6b7391'
 export const COLORS = ['#2f5bea', '#0b7b9c', '#c2500a', '#c8307f', '#7a3fe0', '#0f8060']
 // Fixed ids and the oldest possible edit time: two devices agree on them, and any edit wins.
-export const DEFAULT_AREAS: Area[] = [['health', 'Health', '💪'], ['relationship', 'Relationship', '❤️'], ['work', 'Work', '💼'], ['fun', 'Fun', '🎈'], ['learning', 'Learning', '📚']]
+export const DEFAULT_AREAS: Area[] = [
+  ['health', 'Health', '🧬'], ['work', 'Work & Craft', '⚒️'], ['relationship', 'Relationship', '🔗'], ['learning', 'Learning', '🧠'], ['spirituality', 'Spirituality', '👁️'], ['fun', 'Fun', '🎉'],
+]
   .map(([id, name, icon], order) => ({ id, name, icon, order, updatedAt: 0, deleted: false }))

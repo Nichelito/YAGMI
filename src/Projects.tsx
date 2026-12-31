@@ -1,17 +1,15 @@
 import { useState, type FormEvent } from 'react'
-import { addStep, addTask } from './db'
-import { lookOf, nameDay, shortDate, type Task } from './logic'
+import { addStep, editTask } from './db'
+import { GREY, lookOf, nameDay, shortDate, type Task } from './logic'
 import { useApp } from './app-context'
 import { paint } from './colors'
-import { celebrate, cheer } from './feedback'
-import { Filters, passes, useFilter } from './Filters'
-import { PriorityMark, TaskRow, useOpenTask } from './TaskRow'
-import { Choice } from './ui'
+import { Grouped, ListBar, useListed } from './ListBar'
+import { Dots, PriorityMark, TaskRow, useOpenTask } from './TaskRow'
 
 function Project({ project: p }: { project: Task }) {
-  const { data, today, toggleTask } = useApp()
+  const { data, today, toggleTask, edit } = useApp()
   const [step, setStep] = useState('')
-  const open = useOpenTask(p), look = lookOf(data, p), steps = data.tasks.filter(t => t.projectId === p.id).sort((a, b) => Number(!!a.doneDay) - Number(!!b.doneDay) || a.createdAt - b.createdAt)
+  const press = useOpenTask(p), look = lookOf(data, p), steps = data.tasks.filter(t => t.projectId === p.id).sort((a, b) => Number(!!a.doneDay) - Number(!!b.doneDay) || a.createdAt - b.createdAt)
   const done = steps.filter(t => t.doneDay).length, area = data.areas.find(a => a.id === look.areaId)
   const facts = [
     p.persistent ? (steps.length ? `${steps.length - done} on the list` : 'Empty list') : steps.length ? `${done} of ${steps.length} steps` : 'No steps yet',
@@ -19,8 +17,8 @@ function Project({ project: p }: { project: Task }) {
   ].filter(Boolean)
   const submit = (e: FormEvent) => { e.preventDefault(); if (step.trim()) { void addStep(p, step.trim()); setStep('') } }
   return (
-    <section className="project card" style={paint(look.color)} data-linked={!!look.source} data-done={!!p.doneDay} data-late={!p.doneDay && !!p.day && p.day < today}>
-      <button className="project-open" {...open}><h2>{look.icon || area?.icon} {p.title || 'Untitled'}<PriorityMark priority={p.priority} /></h2><span className="task-facts">{facts.join(', ')}</span></button>
+    <section className="project card" style={paint(look.color)} data-linked={look.color !== GREY} data-done={!!p.doneDay} data-late={!p.doneDay && !!p.day && p.day < today}>
+      <div className="card-head"><button className="project-open" {...press}><h2>{p.icon} {p.title || 'Untitled'}<PriorityMark priority={p.priority} /></h2><span className="task-facts">{facts.join(', ')}</span></button><Dots name={p.title || 'Untitled'} onEdit={() => edit('tasks', p.id)} /></div>
       {!p.persistent && <div className="progress-line" role="progressbar" aria-label={`Progress of ${p.title}`} aria-valuemin={0} aria-valuemax={steps.length} aria-valuenow={done}><i style={{ width: `${steps.length ? (done / steps.length) * 100 : 0}%` }} /></div>}
       {!p.doneDay && (
         <>
@@ -29,29 +27,20 @@ function Project({ project: p }: { project: Task }) {
         </>
       )}
       {!p.persistent && (p.doneDay || (steps.length > 0 && done === steps.length)) && (
-        <button className={p.doneDay ? 'quiet' : 'primary'} onClick={e => { toggleTask(p, e.currentTarget); if (!p.doneDay) { cheer(e.currentTarget, 3); celebrate(0.2) } }}>{p.doneDay ? 'Reopen' : 'Finish project'}</button>
+        <button className={p.doneDay ? 'quiet' : 'primary'} onClick={e => toggleTask(p, e.currentTarget)}>{p.doneDay ? 'Reopen' : 'Finish project'}</button>
       )}
     </section>
   )
 }
 
 export function Projects() {
-  const { data } = useApp(), [filter] = useFilter('projects')
-  const [title, setTitle] = useState('')
-  const [persistent, setPersistent] = useState(0)
-  const all = data.tasks.filter(t => t.isProject), list = all.filter(p => passes(data, p, filter))
-    .sort((a, b) => Number(!!a.doneDay) - Number(!!b.doneDay) || (b.doneDay ?? '').localeCompare(a.doneDay ?? '') || Number(a.persistent) - Number(b.persistent) || (a.day ?? '9').localeCompare(b.day ?? '9') || b.priority - a.priority)
-  const submit = (e: FormEvent) => { e.preventDefault(); if (title.trim()) { addTask({ title: title.trim(), isProject: true, persistent: !!persistent }); setTitle('') } }
+  const { data, today, create } = useApp(), all = data.tasks.filter(t => t.isProject), list = useListed('projects', all), open = list.filter(p => !p.doneDay)
   return (
     <>
-      <div className="page-head"><h1>Projects</h1></div>
-      <form className="add-line wide" onSubmit={submit}>
-        <input className="text" value={title} onChange={e => setTitle(e.target.value)} placeholder={persistent ? 'Shopping list' : 'Create a website'} aria-label="New project" maxLength={200} />
-        <Choice label="Kind" value={persistent} onPick={setPersistent} options={[[0, 'Project'], [1, 'Standing list']]} /><button className="primary">Add</button>
-      </form>
-      {all.length > 0 && <div className="filter-bar"><Filters page="projects" finished="Show finished" /></div>}
-      {!list.length && <p className="hint">{all.length ? 'No projects match.' : 'A project is anything that takes more than one step. Adding a step to a task turns it into one too. A standing list, such as shopping, is never finished.'}</p>}
-      <div className="cards">{list.map(p => <Project key={p.id} project={p} />)}</div>
+      <div className="page-head"><h1>Projects</h1><button className="primary" onClick={() => create('projects')}>Add project</button></div>
+      {all.length > 0 && <ListBar kind="projects" />}
+      <Grouped kind="projects" items={open} done={list.filter(p => p.doneDay).sort((a, b) => b.doneDay!.localeCompare(a.doneDay!))} className="cards" nameOf={p => `${p.icon} ${p.title}`.trim()} render={p => <Project project={p} />} onChange={(p, change) => void editTask(p, change, today)} />
+      {!open.length && <p className="hint">{all.length ? 'Nothing open here.' : 'A project is anything that takes more than one step. A persistent list, such as shopping, is never finished.'}</p>}
     </>
   )
 }

@@ -66,6 +66,35 @@ export function upgradeV3(old: RawData): RawData {
   }
 }
 
+/**
+ * Goals that were continued as a second goal become one goal with stages. Life areas that were never edited take their
+ * new names and emojis, and Spirituality joins them.
+ */
+export function upgradeV4(old: RawData): RawData {
+  const now = new Map(DEFAULT_AREAS.map(a => [a.id, a])), untouched = (a: Raw) => a.updatedAt === 0 && now.has(a.id as string)
+  const areas = old.areas.map(a => (untouched(a) ? (now.get(a.id as string) as unknown as Raw) : now.has(a.id as string) ? a : { ...a, order: (a.order as number) + 1 }))
+  const known = old.areas.some(a => a.id === 'spirituality' || (!a.deleted && String(a.name).trim().toLowerCase() === 'spirituality'))
+  const goals: Raw[] = old.goals.map(g => ({ ...g, stages: [] })), logs = [...old.goalLogs], moved = new Map<unknown, unknown>()
+  const live = goals.filter(g => !g.deleted).sort((a, b) => String(a.createdDay).localeCompare(String(b.createdDay)))
+  for (const next of live) {
+    // "Go further" always left a note of the starting value on the day it created the next goal.
+    const start = logs.find(l => l.goalId === next.id && l.day === next.createdDay && l.value === next.from && !l.deleted)
+    const before = start && live.find(g => g !== next && !g.deleted && g.doneDay === next.createdDay && g.doneValue === next.from && g.unit === next.unit && g.visionId === next.visionId)
+    if (!before) continue
+    next.stages = [...(before.stages as Raw[]), { from: before.from, start: before.createdDay, target: before.target, due: before.due, value: before.doneValue, day: before.doneDay }]
+    before.deleted = true
+    before.updatedAt = (before.updatedAt as number) + 1
+    moved.set(before.id, next.id)
+    for (const l of old.goalLogs.concat(logs.filter(x => !old.goalLogs.includes(x))))
+      if (l.goalId === before.id && !l.deleted && String(l.day) < String(next.createdDay)) logs.push({ ...l, id: `${next.id}:${l.day}`, goalId: next.id, fed: 0 })
+  }
+  const to = (id: unknown) => { while (moved.has(id)) id = moved.get(id); return id }
+  return {
+    ...old, areas: known ? areas : [...areas, now.get('spirituality') as unknown as Raw], goals, goalLogs: logs, notes: [],
+    habits: old.habits.map(h => ({ ...h, goalId: to(h.goalId) })), tasks: old.tasks.map(t => ({ ...t, goalId: to(t.goalId), frog: null })),
+  }
+}
+
 // ---- Checking a backup file ----
 
 const obj = (v: unknown): v is Raw => typeof v === 'object' && v !== null && !Array.isArray(v)
@@ -99,12 +128,15 @@ const VALID: Record<TableName, (r: Raw) => boolean> = {
     list(h.feeds, f => obj(f) && str(f.goalId) && day(f.from) && maybeDay(f.to)),
   checkins: c => str(c.habitId) && day(c.day) && whole(0, 3)(c.level) && orNull(num)(c.amount),
   tasks: t => look(t) && str(t.title) && num(t.createdAt) && whole(0, 3)(t.priority) && maybeDay(t.day) && (t.span === 'day' || t.span === 'week') && orNull(num)(t.start) && num(t.minutes) && maybeDay(t.doneDay) &&
-    bool(t.isProject) && bool(t.persistent) && id(t.projectId) && id(t.goalId) && id(t.visionId) && bool(t.override) && list(t.missed, m => obj(m) && day(m.from) && day(m.to)),
-  goals: g => look(g) && str(g.name) && id(g.visionId) && bool(g.override) && str(g.unit) && num(g.from) && num(g.target) && day(g.createdDay) && day(g.due) && maybeDay(g.doneDay) && orNull(num)(g.doneValue),
+    bool(t.isProject) && bool(t.persistent) && id(t.projectId) && id(t.goalId) && id(t.visionId) && bool(t.override) && maybeDay(t.frog) && list(t.missed, m => obj(m) && day(m.from) && day(m.to)),
+  goals: g => look(g) && str(g.name) && id(g.visionId) && bool(g.override) && str(g.unit) && num(g.from) && num(g.target) && day(g.createdDay) && day(g.due) && maybeDay(g.doneDay) && orNull(num)(g.doneValue) &&
+    list(g.stages, s => obj(s) && num(s.from) && day(s.start) && num(s.target) && day(s.due) && num(s.value) && day(s.day)),
+  notes: n => str(n.text) && bool(n.pinned) && num(n.createdAt) && num(n.editedAt) && orNull(l => obj(l) && ['visions', 'goals', 'habits', 'tasks'].includes(l.table as string) && str(l.id))(n.link),
   goalLogs: l => str(l.goalId) && day(l.day) && num(l.value) && num(l.fed),
 }
-export const VERSION = 4
-const HELD: Record<number, readonly string[]> = { 1: ['habits', 'checkins', 'tasks'], 2: ['areas', 'habits', 'checkins', 'tasks'], 3: ['areas', 'habits', 'checkins', 'tasks', 'goals', 'goalLogs'], 4: TABLES }
+export const VERSION = 5
+const V4 = ['areas', 'habits', 'checkins', 'tasks', 'goals', 'goalLogs', 'visions', 'images', 'profile']
+const HELD: Record<number, readonly string[]> = { 1: ['habits', 'checkins', 'tasks'], 2: ['areas', 'habits', 'checkins', 'tasks'], 3: ['areas', 'habits', 'checkins', 'tasks', 'goals', 'goalLogs'], 4: V4, 5: TABLES }
 
 /** Reads a backup file from any version. Throws if it isn't one, before anything is written. */
 export function parseBackup(text: string): { tables: Record<TableName, Synced[]>; prefs: unknown } {
@@ -120,6 +152,7 @@ export function parseBackup(text: string): { tables: Record<TableName, Synced[]>
     if (version < 2) d = upgradeV1(d)
     if (version < 3) d = upgradeV2(d)
     if (version < 4) d = upgradeV3(d)
+    if (version < 5) d = upgradeV4(d)
   } catch { throw bad }
   if (!TABLES.every(k => d[k].every(VALID[k]))) throw bad
   return { tables: Object.fromEntries(TABLES.map(k => [k, d[k]])) as unknown as Record<TableName, Synced[]>, prefs: f.prefs }

@@ -1,27 +1,27 @@
 import { useState, type FormEvent } from 'react'
-import { deleteHabit, restoreHabit, saveHabit, type HabitFields } from './db'
-import { anchorFor, feedsNow, firstWeekday, ruleNow, total, weekday, type Every, type Habit } from './logic'
-import { useApp } from './app-context'
+import { attachNote, deleteHabit, restoreHabit, saveHabit, type HabitFields } from './db'
+import { anchorFor, feedsNow, firstWeekday, ruleNow, MOMENTS, total, weekday, type Every, type Habit } from './logic'
+import { useApp, type Preset } from './app-context'
 import { EmojiPicker } from './EmojiPicker'
-import { MOMENTS } from './groups'
 import { LookFields } from './LookFields'
+import { NoteField, useNote } from './NotePop'
 import { Check, Choice, Choices, linkId, linkOptions, Modal, Pick, readLink, readNumber, weekdayOptions } from './ui'
 
 const KINDS = [['day', 'Daily'], ['week', 'Weekly'], ['month', 'Monthly'], ['every', 'Every few days']] as const
 const ALL = [0, 1, 2, 3, 4, 5, 6]
 
-export function HabitDialog({ habit, order, close }: { habit: Habit | null; order: number; close: () => void }) {
-  const { data, today, own, notify } = useApp()
+export function HabitForm({ habit, preset = {} }: { habit: Habit | null; preset?: Preset }) {
+  const { data, today, own, notify, back: close } = useApp(), note = useNote(habit?.id), order = Math.max(-1, ...data.habits.map(h => h.order)) + 1
   const rule = habit && ruleNow(habit), e = rule?.every, m = rule?.measure
   const [f, set] = useState({
-    name: habit?.name ?? '', icon: habit?.icon ?? '', color: habit?.color ?? '', areaId: habit?.areaId ?? null, visionId: habit?.visionId ?? null, goalId: habit?.goalId ?? null, override: habit?.override ?? false,
+    name: habit?.name ?? '', icon: habit?.icon ?? '', color: habit?.color ?? '', areaId: habit?.areaId ?? null, visionId: habit?.visionId ?? preset.visionId ?? null, goalId: habit?.goalId ?? preset.goalId ?? null, override: habit?.override ?? false,
     moment: habit?.moment ?? ('any' as Habit['moment']), must: rule?.must ?? true, kind: e?.kind ?? ('day' as Every['kind']),
     dayDays: e?.kind === 'day' ? e.days : ALL, weekDays: e?.kind === 'week' ? e.days : [weekday(today)], monthBy: e?.kind === 'month' && e.dates ? 'dates' : 'days',
     monthDays: e?.kind === 'month' && e.days ? e.days : ALL, dates: e?.kind === 'month' && e.dates ? e.dates : [1],
     // Empty means: once for every chosen day.
     weekTimes: e?.kind === 'week' && e.times !== e.days.length ? String(e.times) : '', monthTimes: e?.kind === 'month' ? String(e.times) : '1', n: e?.kind === 'every' ? String(e.n) : '7',
     measured: !!m, unit: m?.unit ?? '', target: String(m?.target ?? ''), leveled: !!m?.levels, min: String(m?.levels?.min ?? ''), bonus: String(m?.levels?.bonus ?? ''), per: m?.per ?? ('time' as 'time' | 'total'),
-    feeding: !!habit && feedsNow(habit, habit.goalId),
+    feeding: !!habit && feedsNow(habit, habit.goalId), note,
   })
   const put = (c: Partial<typeof f>) => set(old => ({ ...old, ...c }))
   const goal = data.goals.find(g => g.id === f.goalId), feeding = f.feeding && !!goal, unit = feeding ? goal.unit : f.unit.trim()
@@ -46,25 +46,24 @@ export function HabitDialog({ habit, order, close }: { habit: Habit | null; orde
       name: f.name.trim(), icon: f.icon, color: f.color, areaId: f.areaId, visionId: f.visionId, goalId: f.goalId, override: f.override, moment: f.moment, must: f.must, every, feeding,
       measure: f.measured ? { unit, target: t!, levels: f.leveled ? { min: lo!, bonus: hi! } : null, per: f.per } : null,
     }
-    void saveHabit(habit, fields, today, order)
     close()
+    void saveHabit(habit, fields, today, order).then(id => attachNote({ table: 'habits', id }, f.note))
   }
   const remove = () => {
     void deleteHabit(habit!, today)
     notify({ text: `Deleted “${habit!.name}”. Its past stays in your history.`, undo: () => void restoreHabit(habit!) })
-    close()
   }
   const linked = !!(f.goalId || f.visionId), was = habit && m && m.unit !== unit ? total(habit, own(habit)) : null
-  const extras = !!habit && (habit.moment !== 'any' || linked || !!m || !!habit.areaId)
+  const preset0 = !!(preset.goalId || preset.visionId), extras = preset0 || !!habit && (habit.moment !== 'any' || linked || !!m || !!habit.areaId || !!habit.color)
 
   return (
-    <Modal value={f} name={f.name.trim() || 'this habit'} onClose={close}>
+    <Modal value={f} name={f.name.trim() || 'this habit'} onClose={close} className="form-window">
       {() => (
         <form onSubmit={save}>
           <h2>{habit ? 'Edit habit' : 'New habit'}</h2>
           <div className="name-row">
-            {(!linked || f.override) && <EmojiPicker value={f.icon} onPick={icon => put({ icon })} label="Emoji" optional />}
-            <label className="field">Name<input className="text" autoFocus value={f.name} onChange={ev => put({ name: ev.target.value })} placeholder="Workout" maxLength={60} required /></label>
+            <EmojiPicker value={f.icon} onPick={icon => put({ icon })} label="Emoji" optional />
+            <label className="field">Name<input className="text" autoFocus={!habit} value={f.name} onChange={ev => put({ name: ev.target.value })} placeholder="Workout" maxLength={60} required /></label>
           </div>
           <div>
             <Choice label="Importance" value={f.must ? 1 : 0} onPick={v => put({ must: !!v })} options={[[1, 'Must'], [0, 'Nice-to']]} />
@@ -94,7 +93,7 @@ export function HabitDialog({ habit, order, close }: { habit: Habit | null; orde
           </fieldset>
 
           <details open={extras}>
-            <summary>More: amount, time of day, goal and look</summary>
+            <summary>More: amount, time of day, goal, area and colour</summary>
             <div className="more">
               <fieldset>
                 <Check on={f.measured} onChange={measured => put({ measured })}>Count an amount</Check>
@@ -121,9 +120,10 @@ export function HabitDialog({ habit, order, close }: { habit: Habit | null; orde
                   <div className="sub"><Check on={feeding} onChange={on => put({ feeding: on })}>{f.measured ? `Count every ${goal.unit || 'amount'} towards this goal` : `Each time adds 1 ${goal.unit}`.trim() + ' to this goal'}</Check></div>
                 )}
               </fieldset>
-              {linked ? <LookFields look={f} onChange={put} /> : <fieldset><legend>Area</legend><LookFields look={f} onChange={put} /><p className="hint">Link it to a vision or a goal to give it a colour.</p></fieldset>}
+              <fieldset><legend>Area and colour</legend><LookFields look={f} onChange={put} /></fieldset>
             </div>
           </details>
+          <NoteField name={f.name.trim() || 'this habit'} value={f.note} onChange={text => put({ note: text })} />
           {habit && habit.createdDay < today && <p className="hint">Changes to how often, how much or how important count from today. Your past stays as it was.</p>}
           {problem && <p className="problem" role="alert">{problem}</p>}
           <div className="dialog-actions">

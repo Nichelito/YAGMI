@@ -1,6 +1,6 @@
 import { useState, type PointerEvent } from 'react'
-import { addDays, dayLetters, firstWeekday, range, shortDate, weekOf, type Area } from './logic'
-import { number } from './ui'
+import { addDays, dayLetters, daysBetween, firstWeekday, range, shortDate, weekOf, type Area, type Goal, type Stage } from './logic'
+import { count, number } from './ui'
 
 const fmt = (day: string) => `${dayLetters(day)}, ${shortDate(day)}`
 const short = (day: string) => shortDate(day, false)
@@ -27,6 +27,39 @@ export function MomentumChart({ points }: { points: { day: string; value: number
         <path className="trace" d={points.map((q, k) => `${k ? 'L' : 'M'}${x(k)},${y(q.value)}`).join('')} />
         {at !== null && <line className="cross" x1={x(i)} x2={x(i)} y1={T} y2={H - B} />}
         <circle cx={x(i)} cy={y(p.value)} r="5" />
+      </svg>
+    </figure>
+  )
+}
+
+/** "in 12 days", "in 5 months" */
+const howLong = (s: Stage) => { const d = Math.max(1, daysBetween(s.start, s.day)); return `in ${d < 60 ? count(d, 'day') : count(Math.round(d / 30.4), 'month')}` }
+/** The whole way of a goal: a dot for every stage reached, and a dashed line to the target it is heading for. */
+export function GoalChart({ goal: g, series, today }: { goal: Goal; series: { day: string; value: number }[]; today: string }) {
+  const [at, setAt] = useState<{ day: string; value: number; stage?: Stage } | null>(null)
+  const first = series[0], last = series.at(-1)!, start = g.stages[0]?.start ?? g.createdDay, end = g.doneDay ?? (g.due > today ? g.due : today), days = Math.max(1, daysBetween(start, end))
+  const stages: Stage[] = g.doneDay && g.doneValue !== null ? [...g.stages, { from: g.from, start: g.createdDay, target: g.target, due: g.due, value: g.doneValue, day: g.doneDay }] : g.stages
+  const all = [...series.map(p => p.value), g.target, ...stages.map(s => s.value)], low = Math.min(...all), high = Math.max(...all), left = 52
+  const x = (day: string) => left + (daysBetween(start, day) / days) * (W - left - R), y = (v: number) => T + 8 + (1 - (v - low) / (high - low || 1)) * (H - T - B - 16)
+  const move = (e: PointerEvent<SVGSVGElement>) => {
+    const r = e.currentTarget.getBoundingClientRect(), px = ((e.clientX - r.left) / r.width) * W, near = stages.find(s => Math.abs(x(s.day) - px) < 11)
+    if (near) return setAt({ day: near.day, value: near.value, stage: near })
+    const day = addDays(start, Math.max(0, Math.min(days, Math.round(((px - left) / (W - left - R)) * days)))), known = day > last.day ? last.day : day
+    setAt({ day: known, value: [...series].reverse().find(p => p.day <= known)?.value ?? first.value })
+  }
+  const unit = g.unit ? ` ${g.unit}` : ''
+  return (
+    <figure className="chart goal-chart">
+      <figcaption>{at?.stage ? <><strong>{number(at.stage.target)}</strong>{unit} reached on {shortDate(at.stage.day)}, {howLong(at.stage)}</> : <><strong>{number((at ?? last).value)}</strong>{unit} {!at || at.day === today ? (g.doneDay ? `on ${shortDate(g.doneDay)}` : 'today') : `on ${shortDate(at.day)}`}</>}</figcaption>
+      <svg viewBox={`0 0 ${W} ${H}`} onPointerMove={move} onPointerDown={move} onPointerLeave={() => setAt(null)} role="img"
+        aria-label={`From ${number(first.value)} to ${number(last.value)}${unit}, heading for ${number(g.target)}. ${stages.map(s => `${number(s.target)} reached on ${shortDate(s.day)}, ${howLong(s)}`).join('. ')}`}>
+        {[...new Set([first.value, g.target])].map(v => <g key={v}><line className="grid" x1={left} x2={W - R} y1={y(v)} y2={y(v)} /><text x={left - 8} y={y(v) + 4} textAnchor="end">{number(v)}</text></g>)}
+        <text x={left} y={H - 4}>{shortDate(start)}</text><text x={W - R} y={H - 4} textAnchor="end">{shortDate(end)}</text>
+        {!g.doneDay && last.day < g.due && (g.target - last.value) * (g.target - g.from) > 0 && <line className="aim" x1={x(last.day)} y1={y(last.value)} x2={x(g.due)} y2={y(g.target)} />}
+        <path className="trace" d={series.map((p, i) => `${i ? 'L' : 'M'}${x(p.day).toFixed(1)},${y(p.value).toFixed(1)}`).join('')} />
+        {at && !at.stage && <><line className="cross" x1={x(at.day)} x2={x(at.day)} y1={T} y2={H - B} /><circle cx={x(at.day)} cy={y(at.value)} r="4.5" /></>}
+        {!at && !g.doneDay && <circle cx={x(last.day)} cy={y(last.value)} r="4.5" />}
+        {stages.map(s => <circle key={s.day + s.target} className="stage-dot" data-on={at?.stage?.day === s.day} cx={x(s.day)} cy={y(s.value)} r="7" />)}
       </svg>
     </figure>
   )

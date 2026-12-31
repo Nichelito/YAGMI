@@ -3,7 +3,7 @@
   --sky: #e6ecf8; --card: #fff; --ink: #1b1f4b; --soft: #535a86; --edge: #c3cde6; --empty: #cfd8ee;
   --sun: #ffc72e; --focus: #1b1f4b; --line: #2f5bea; --danger: #b3261e;
   --l1: #b9caf8; --l2: #7f9df3; --l3: #4a70ec; --l4: #1f3fb4;
-  --low: #2f5bea; --medium: #c2500a; --high: #c4224f;
+  --low: #2f5bea; --medium: #c2500a; --high: #c4224f; --frog: #0b7a3b;
   --spring: cubic-bezier(.3, 1.7, .5, 1);
   font-family: 'Bricolage Grotesque Variable', system-ui, sans-serif;
   font-size: 17px; line-height: 1.45; color: var(--ink); background: var(--sky);
@@ -12,7 +12,7 @@
   color-scheme: dark;
   --sky: #15173a; --card: #20234f; --ink: #eef1ff; --soft: #aab2dc; --edge: #3b4080; --empty: #343972;
     --focus: #ffc72e; --line: #8fa9ff; --danger: #ff9d95;
-    --l1: #3a4a96; --l2: #5069cc; --l3: #7c97f5; --l4: #bccbff; --low: #8fa9ff; --medium: #ffa35c; --high: #ff7d9b;
+    --l1: #3a4a96; --l2: #5069cc; --l3: #7c97f5; --l4: #bccbff; --low: #8fa9ff; --medium: #ffa35c; --high: #ff7d9b; --frog: #55dd8e;
 }
 
 * { box-sizing: border-box }
@@ -137,7 +137,6 @@ textarea.text { resize: vertical; line-height: 1.5; font-weight: 400 } input:dis
 .overdue { color: var(--high); font-weight: 750 }
 .task-lists { display: grid; gap: 2rem; align-content: start } .task-list { padding: .7rem .9rem 1rem; margin: -.7rem -.9rem 0; border-radius: 16px; border: 2px solid transparent } .task-list[data-over='true'] { border-color: var(--sun); background: color-mix(in srgb, var(--sun) 16%, transparent) }
 .task-list .choice button { padding: .25rem .55rem }
-.task-look { flex: none; min-width: 30px; height: 30px; display: grid; place-items: center; border-radius: 9px; border: 2px solid transparent }
 .tasks li { border-bottom: 1px solid var(--edge) }
 .task { display: flex; align-items: center; gap: .7rem; min-height: 3.1rem }
 .task-open { flex: 1; min-width: 0; text-align: left; padding: .5rem 0; display: grid; overflow-wrap: anywhere; line-height: 1.3 }
@@ -214,9 +213,6 @@ legend { font-weight: 600; padding: 0; margin-bottom: .45rem }
 .emoji-grid { display: grid; grid-template-columns: repeat(8, 1fr) }
 .emoji-grid button { aspect-ratio: 1; padding: 0; font-size: 1.5rem; line-height: 1; border-radius: 8px }
 .emoji-grid button:hover, .emoji-grid button:focus-visible, .emoji-grid [aria-pressed='true'] { background: var(--empty); outline: none }
-.task-pop { width: 26rem; padding: 1rem; display: grid; gap: .85rem }
-.task-pop:not(:popover-open) { display: none }
-.task-pop .title { font-weight: 650; font-size: 1.1rem }
 .row { display: flex; align-items: center; gap: .45rem; flex-wrap: wrap } .row:empty { display: none }
 .row-name { font-weight: 600 } .ends { justify-content: space-between }
 .time.text { width: 6.6rem; padding: .42rem .65rem; font-size: .92rem }
@@ -241,7 +237,6 @@ figcaption { color: var(--soft); margin: .2rem 0 .6rem } figcaption strong { col
 
 .settings section { margin-top: 2.4rem; display: grid; gap: .8rem }
 .settings { max-width: 660px } .settings .choice + .hint { margin-top: .4rem }
-.menu-editor, .menu-editor ul { display: grid; gap: .4rem } .menu-editor ul { margin: .4rem 0 .4rem 2rem } .menu-row { display: flex; align-items: center; gap: .2rem } .menu-row .text { max-width: 15rem; margin-right: .4rem } .menu-row[data-hidden='true'] .text { opacity: .5 } .reset { justify-self: start }
 .areas { display: grid; gap: .5rem }
 .areas li, .areas-new { display: flex; align-items: center; gap: .5rem }
 .switch { display: flex; align-items: center; gap: .7rem; width: fit-content; cursor: pointer }
@@ -258,7 +253,7 @@ figcaption { color: var(--soft); margin: .2rem 0 .6rem } figcaption strong { col
 /* Habits */
 .shell[data-page='habits'] { max-width: 1280px }
 .overview { display: grid; grid-template-columns: 1.25fr 1fr; gap: 1.5rem 3rem; margin-bottom: 1.8rem } .overview > * { min-width: 0 }
-.habit-tools, .filter-bar { display: flex; justify-content: space-between; align-items: center; gap: .7rem 1rem; flex-wrap: wrap; margin-bottom: 1.1rem }
+.filter-bar { display: flex; justify-content: space-between; align-items: center; gap: .7rem 1rem; flex-wrap: wrap; margin-bottom: 1.1rem }
 .habit-row { display: grid; grid-template-columns: 1.1rem minmax(8rem, 1fr) auto 5.6rem 5.6rem 5.4rem 2.4rem; align-items: center; gap: .9rem; min-height: 62px; padding: .3rem .6rem; border-radius: 14px; background: var(--card); border-left: 6px solid var(--c); touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none }
 .habit-row.head { background: none; border-color: transparent; min-height: 0; padding-block: 0; color: var(--soft); font-size: .84rem } .week-no { font-weight: 650; text-align: right }
 .lines > li[data-lifted='true'] { opacity: .3 } .grip { color: var(--soft); opacity: .5; cursor: grab; text-align: center } .habit-row:hover .grip { opacity: 1 }
@@ -277,7 +272,6 @@ figcaption { color: var(--soft); margin: .2rem 0 .6rem } figcaption strong { col
 .task-line { display: flex; align-items: center; gap: .9rem; min-height: 3rem; border-bottom: 1px solid var(--edge); cursor: pointer } .task-line:hover { background: color-mix(in srgb, var(--empty) 35%, transparent) } .task-line .task-title { flex: 1; min-width: 0; padding: .4rem 0; text-align: left; overflow-wrap: anywhere }
 .task-cell { flex: 0 0 8.2rem; font-size: .88rem; color: var(--soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap } .task-cell[data-column='due'] { flex-basis: 9.5rem } .task-cell[data-column='priority'] { flex-basis: 6rem } .task-cell .priority { margin: 0 }
 .tag { padding: .3rem .65rem; border-radius: 8px; border: 2px solid var(--edge); font-size: .9rem } .tag:hover { border-color: var(--soft) } .fed { display: flex; gap: .4rem; flex-wrap: wrap; margin-bottom: .8rem }
-.detail { width: min(720px, calc(100vw - 2rem)) }
 .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: 1rem; margin: 1rem 0 }
 .facts div { display: flex; flex-direction: column-reverse } .facts dt { color: var(--soft); font-size: .88rem } .facts dd { margin: 0; font-size: 1.35rem; font-weight: 700; font-stretch: 88% }
 
@@ -359,6 +353,59 @@ summary { cursor: pointer; font-weight: 650 } summary span { color: var(--soft);
 .wheel { display: block; width: 100%; max-width: 32rem; margin: .4rem auto } .wheel-ring { fill: none; stroke: var(--edge) } .wheel-shape { fill: var(--line); fill-opacity: .28; stroke: var(--line); stroke-width: 2.5; stroke-linejoin: round } .wheel circle { fill: var(--line) }
 .wheel text { font-size: 14.5px; fill: var(--ink) } .wheel-score { font-size: 19px; font-weight: 750 } .wheel-score[data-none='true'] { fill: var(--soft) }
 
+/* The frog: the one thing of a day */
+.frog-ask { display: flex; align-items: center; gap: .3rem; min-height: 2.4rem; margin-bottom: .3rem; font-size: .95rem; color: var(--soft) }
+.task-list, .all-day { position: relative } .frog-ask.back { position: absolute; inset: .3rem .9rem auto; z-index: 3; min-height: 3rem; margin: 0; background: var(--card); justify-content: center; text-align: center; border: 2px dashed var(--frog); border-radius: 10px } .frog-ask.back[data-over='true'] { background: color-mix(in srgb, var(--frog) 25%, var(--card)); color: var(--ink) }
+.frog { flex: none; display: inline-flex; cursor: grab } .frog[data-dragging='true'] { opacity: .25 } .frog button { padding: .15rem .3rem; font-size: 1.45rem; line-height: 1.15; border-radius: 9px; cursor: grab; transition: transform .25s var(--spring) } .frog button:hover { transform: scale(1.18) rotate(-7deg) }
+.frog-mark { flex: none; font-size: 1.1rem; text-decoration: none; display: inline-block } .frog-lifted { font-size: 2.6rem; line-height: 1 } .frog-pop { width: 17rem } .frog-pop form { padding: .3rem } .frog-pop .put-back { color: var(--soft) }
+[data-frog='true']:not([data-done='true']) > .task-open > .task-title, .chip[data-frog='true']:not([data-done='true']) > button, .block[data-frog='true']:not([data-done='true']) strong { color: var(--frog); font-weight: 750 }
+.view-title:has(.frog-mark) [data-done='false'] .task-title { color: var(--frog) }
+.chip[data-frog='true']:not([data-done='true']), .block[data-frog='true']:not([data-done='true']) { border-left-color: var(--frog) !important }
+[data-frog-over='true'] { outline: 3px solid var(--frog); outline-offset: -1px; border-radius: 9px; background: color-mix(in srgb, var(--frog) 18%, transparent) }
+.all-day .frog-ask.back { inset: .2rem .2rem auto; min-height: 2.6rem } .all-day .frog-ask:not(.back) { min-height: 0; margin: .15rem 0 0; font-size: .78rem; line-height: 1.15; justify-content: center } .all-day .frog button, .block .frog button { font-size: 1.1rem; padding: 0 .15rem; flex: none } .chip { position: relative } .chip .frog, .chip > .frog-mark { position: absolute; right: -5px; top: -8px; font-size: .95rem } .all-day .chip[data-frog='true'] { margin-top: 10px }
+
+/* Edit: on tasks the dots only show under the mouse */
+.task .edit, .task-line .edit { width: 32px; height: 32px; flex: none; opacity: 0 } :is(.task, .task-line):hover .edit, .edit:focus-visible { opacity: 1 } @media (hover: none) { .task .edit, .task-line .edit { display: none } }
+.task-dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--c) }
+.card-head { display: flex; align-items: start; gap: .3rem } .card-head .project-open { flex: 1; min-width: 0 } .card-head .edit { flex: none; margin: -.4rem -.5rem 0 0 }
+
+/* One bar on every list */
+.add-line + .filter-bar { margin-top: 1.1rem } .guard { width: min(470px, calc(100vw - 2rem)) }
+.view-pick { font-weight: 650 } .pick.on { border-color: var(--line) } .pick b { font-weight: 600; color: var(--ink) } .filters .pick { max-width: 19rem }
+.editor-pop { padding: .8rem } .filter-editor { display: grid; gap: .6rem; justify-items: start } .filter-editor section { display: grid; gap: .45rem; justify-items: start } .filter-editor > .row { width: 100% }
+.rule { display: flex; align-items: center; gap: .35rem; flex-wrap: wrap } .rule > .hint { min-width: 3.1rem } .or { font-weight: 650; padding-top: .5rem; margin-top: .1rem; border-top: 2px solid var(--edge); width: 100% }
+.ticked { width: 1rem; flex: none } .views-pop { min-width: 15rem } .view-row { display: flex } .list .view-row .mini { width: auto; flex: none; padding-inline: .5rem; color: var(--soft) } .name-form { flex-wrap: nowrap; padding: .2rem } .name-form .text { width: 11rem }
+.group-name { font-size: 1.12rem; margin-bottom: .5rem } .group-name span { color: var(--soft); font-weight: 400 } .group-name[data-late='true'] { color: var(--high) }
+.list-group-box { margin-top: 1.6rem; border-radius: 14px } .list-group-box[data-takes='true'] { outline: 2px dashed var(--edge); outline-offset: 6px } .list-group-box[data-over='true'] { outline-color: var(--sun); background: color-mix(in srgb, var(--sun) 14%, transparent) }
+.cell-box { min-width: 0 } .completed { margin-top: 2rem } .completed > summary { padding: .4rem 0; color: var(--soft) } .completed[open] > summary { margin-bottom: .6rem }
+.task-line .task-open { align-self: stretch; display: flex; align-items: center } .task-line .edit { margin-right: -.4rem }
+.task-heads { min-height: 0; padding: .35rem 0; cursor: default; margin-bottom: -.7rem } .task-heads:hover { background: none } .task-heads button { padding: .2rem 0; text-align: left; font-size: .86rem; font-weight: 600; color: var(--soft) } .task-heads button:hover, .task-heads [data-on='true'] { color: var(--ink) } .head-name { flex: 1 }
+
+/* The window of one item */
+.form-window, .view-window { width: min(600px, calc(100vw - 2rem)) } .view-window, .form-window.wide-dialog { width: min(720px, calc(100vw - 2rem)) }
+.view-bar { display: flex; align-items: center; gap: .1rem; margin: -.4rem -.5rem .5rem } .view-bar .nav-arrow { flex: none; padding: .3rem .4rem; margin-right: .1rem }
+.parents { flex: 1; min-width: 0; display: flex; align-items: center; flex-wrap: wrap; gap: .1rem .35rem; padding-left: .5rem; font-size: .92rem; color: var(--soft) } .parents button { padding: .15rem 0; text-align: left; text-decoration: underline; text-decoration-color: var(--edge); text-underline-offset: 3px } .parents button:hover { color: var(--ink); text-decoration-color: currentColor } .parents i { font-style: normal }
+.view-title { display: flex; align-items: center; gap: .7rem; font-size: 1.7rem; line-height: 1.15; overflow-wrap: anywhere; margin-bottom: .4rem } .view-title > span:not(.frog-mark) { min-width: 0 }
+.view-body > .hint[data-late='true'] { color: var(--high); font-weight: 600 } .view-body h3, .serves h3 { margin: 1.3rem 0 .3rem } .view-body .add-line { margin-top: .9rem } .view-body > .primary { margin-top: .9rem } .view-body .chart { margin-top: .6rem }
+.feeds { margin: .9rem 0 } .goal-stage { color: #0e8f57; font-weight: 600; font-size: .94rem; margin-bottom: .7rem } [data-theme='dark'] .goal-stage { color: #4fd49a }
+.child-row { display: flex; align-items: center; gap: .6rem } .child-row > :first-child { flex: 1; min-width: 0 } .children li { border-bottom: 1px solid var(--edge) } .child { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0 .8rem; width: 100%; min-height: 2.9rem; padding: .3rem 0; text-align: left } .child > span:first-child { overflow-wrap: anywhere; font-weight: 550 } .child:hover > span:first-child { text-decoration: underline } .child .progress-line { flex-basis: 100%; margin: .1rem 0 .5rem; height: 6px }
+.moving { display: flex; justify-content: space-between; align-items: center; gap: .6rem; flex-wrap: wrap; margin-top: 1rem; padding: .7rem .9rem; border-radius: 12px; background: color-mix(in srgb, var(--sun) 24%, transparent) } .adds { margin: .8rem 0 0 -.6rem } .move-toggle { margin-left: auto }
+.note-block { margin-top: 1.1rem } form .note-block { margin: 0 } .note-block .add { margin-left: -.6rem } .note-text { display: block; width: 100%; padding: .8rem .95rem; border-radius: 12px; background: color-mix(in srgb, var(--empty) 45%, transparent); text-align: left; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5 } .note-text:hover { box-shadow: 0 0 0 2px var(--edge) }
+.note-window { width: min(480px, calc(100vw - 2rem)) } .note-window .dialog-actions { margin-top: 1rem } .steps-field { display: grid; gap: .4rem } .steps-field .row { flex-wrap: nowrap }
+.goal-chart figcaption { font-size: .92rem } .goal-chart figcaption strong { font-size: 1.05rem } .aim { stroke: var(--soft); stroke-width: 1.5; stroke-dasharray: 5 6 } .chart .stage-dot { fill: var(--sun); stroke: var(--card); stroke-width: 2.5 } .chart .stage-dot[data-on='true'] { stroke: var(--ink) } dialog .chart circle:not(.stage-dot) { stroke: var(--card) }
+
+/* The menu editor */
+.menu-window { width: min(640px, calc(100vw - 2rem)) } .menu-editor { margin: .8rem 0 } .menu-row { display: flex; align-items: center; gap: .4rem } .menu-row .text { flex: 1; padding: .45rem .65rem } .menu-row .pick { flex: none; width: 8.6rem; justify-content: space-between } .menu-row .quiet { flex: none; min-width: 3.8rem } .menu-row[data-hidden='true'] .text { opacity: .5 } [data-moving='true'] { opacity: .35 }
+.menu-grip { flex: none; padding: .4rem .5rem; color: var(--soft); cursor: grab; border-radius: 6px; touch-action: none } .menu-box { padding: .5rem .5rem .3rem; border-radius: 12px; background: color-mix(in srgb, var(--empty) 40%, transparent) } .menu-box > :not(:first-child) { margin-left: 1.6rem } .menu-box > .menu-row .text { font-weight: 650 }
+.menu-gap { height: .5rem; border-radius: 4px; display: grid; align-items: center } .menu-gap::after { content: ''; height: 4px; border-radius: 2px } .menu-gap[data-over='true']::after { background: var(--sun) }
+
+/* Notes */
+.shell[data-page='notes'] { max-width: 1200px } .notes-body { display: grid; grid-template-columns: 19rem minmax(0, 1fr); gap: 1.2rem; align-items: start } .notes aside { display: grid; gap: .7rem }
+.notes-show { display: grid; grid-template-columns: auto auto; gap: .35rem .8rem; font-size: .92rem } .notes-show .hint { grid-column: 1 / -1 } .notes-show .switch { gap: .45rem } .notes-show .switch input { width: 18px; height: 18px; margin: 0 } .note-list { max-height: calc(100dvh - 22rem); min-height: 12rem; overflow-y: auto }
+.note-list button { display: grid; gap: .05rem; width: 100%; padding: .65rem .75rem; border-radius: 10px; text-align: left; line-height: 1.35 } .note-list li + li { border-top: 1px solid var(--edge) } .note-list button:hover { background: color-mix(in srgb, var(--empty) 45%, transparent) } .note-list [aria-current] { background: var(--card) } .note-list :is(strong, button > span) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap } .note-list strong { font-weight: 650 } .note-list button > span { font-size: .9rem; color: var(--soft) } .note-list small { color: var(--soft) }
+.note-editor { display: flex; flex-direction: column; min-height: calc(100dvh - 14rem); border-radius: 16px; background: var(--card) } .note-editor.empty { place-content: center; text-align: center } .note-tools { display: flex; align-items: center; gap: .3rem; padding: .6rem .8rem } .note-tools > span { flex: 1 } .note-tools .tag { max-width: 16rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.note-editor textarea { flex: 1; width: 100%; padding: .4rem 1.4rem 1.4rem; border: 0; outline: 0; resize: none; background: none; line-height: 1.6; font-size: 1.05rem } .only-small { display: none }
+
 @media (max-width: 1000px) {
   .plan-body, .day-below, .overview { grid-template-columns: 1fr }
   .times[data-days='7'] .times-inner, .month-inner { min-width: 760px } .times-scroll { height: 30rem }
@@ -371,7 +418,9 @@ summary { cursor: pointer; font-weight: 650 } summary span { color: var(--soft);
   .habit-row { grid-template-columns: minmax(0, 1fr) auto auto; gap: .3rem .6rem; padding: .5rem .7rem .7rem } .habit-row .grip { display: none } .habit-row .cells-row { grid-row: 2; grid-column: 1 / -1; grid-template-columns: repeat(7, 1fr) }
   .habit-row.head { padding-bottom: .4rem } .habit-row.head > :first-child, .habit-row.head > :nth-last-child(-n + 4) { display: none } .week-no { text-align: left } .stat { text-align: right }
   .momentum { gap: 1rem; padding: .9rem 1rem } .momentum-score strong { font-size: 2.8rem } .task-list { margin-inline: 0; padding-inline: 0 }
-  .task-line { flex-wrap: wrap; gap: 0 .7rem; padding: .4rem 0 } .task-line .task-title { flex-basis: calc(100% - 3rem) } .task-cell, .task-cell[data-column] { flex: 0 1 auto } .task-cell:empty { display: none } .task-line > :nth-child(1 of .task-cell:not(:empty)) { margin-left: 2.4rem }
+  .task-line { flex-wrap: wrap; gap: 0 .7rem; padding: .4rem 0 } .task-line .task-open { flex: 1 0 calc(100% - 3rem) } .task-cell, .task-cell[data-column] { flex: 0 1 auto } .task-cell:empty { display: none } .task-line > :nth-child(1 of .task-cell:not(:empty)) { margin-left: 2.4rem }
+  .notes-body { grid-template-columns: 1fr } .notes[data-open='true'] :is(aside, .page-head), .notes:not([data-open='true']) .note-editor { display: none } .note-list { max-height: none } .only-small { display: block }
+  .task-heads { display: none } .menu-row .pick { width: auto; max-width: 6.5rem } .menu-box > :not(:first-child) { margin-left: .4rem } .menu-row .quiet { min-width: 0 } .view-bar { flex-wrap: wrap } .parents { flex-basis: 60% }
   .add-line.wide { flex-wrap: wrap } .statement-banner { padding: 1.3rem } .story-body { padding-inline: 1.2rem } .stretch { gap: 1rem } .plan-tools .choice { flex-wrap: nowrap }
 }
 :root[data-motion='off'] *, :root[data-motion='off'] *::after { animation: none !important; transition: none !important }

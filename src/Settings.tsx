@@ -6,8 +6,8 @@ import { clock, COLORS, dayKey, parseTime, shortDate, type Area } from './logic'
 import { useApp } from './app-context'
 import { paint } from './colors'
 import { EmojiPicker } from './EmojiPicker'
-import { standardName } from './Menu'
-import { MENU, setPrefs, usePrefs, type MenuItem, type Page } from './prefs'
+import { MenuEditor } from './MenuEditor'
+import { setPrefs, usePrefs } from './prefs'
 import { Check, Choice } from './ui'
 
 function AreaRow({ area }: { area: Area }) {
@@ -54,35 +54,6 @@ function Areas() {
   )
 }
 
-function MenuEditor() {
-  const { menu } = usePrefs()
-  const put = (c: Partial<typeof menu>) => setPrefs({ menu: { ...menu, ...c } })
-  const swap = <T,>(list: T[], i: number, by: number) => { const l = [...list]; [l[i], l[i + by]] = [l[i + by], l[i]]; return l }
-  const row = (m: MenuItem, i: number, size: number, move: (by: number) => void) => (
-    <div className="menu-row" data-hidden={menu.hidden.includes(m)}>
-      <input className="text" aria-label={`Name of ${standardName(m)}`} value={menu.names[m] ?? ''} placeholder={standardName(m)} maxLength={20} onChange={e => put({ names: { ...menu.names, [m]: e.target.value } })} />
-      <button className="quiet" aria-label={`Move ${standardName(m)} up`} disabled={i === 0} onClick={() => move(-1)}>↑</button>
-      <button className="quiet" aria-label={`Move ${standardName(m)} down`} disabled={i === size - 1} onClick={() => move(1)}>↓</button>
-      <button className="quiet" aria-pressed={!menu.hidden.includes(m)} disabled={m === 'today'} onClick={() => put({ hidden: menu.hidden.includes(m) ? menu.hidden.filter(x => x !== m) : [...menu.hidden, m] })}>{menu.hidden.includes(m) ? 'Show' : 'Hide'}</button>
-    </div>
-  )
-  return (
-    <section>
-      <h2>Menu</h2>
-      <p>Rename, reorder or hide pages. Hiding a page never deletes what is in it.</p>
-      <ul className="menu-editor">
-        {menu.top.map((m, i) => (
-          <li key={m}>
-            {row(m, i, menu.top.length, by => put({ top: swap(menu.top, i, by) }))}
-            {(m === 'activity' || m === 'structure') && <ul>{menu[m].map((p: Page, k) => <li key={p}>{row(p, k, menu[m].length, by => put({ [m]: swap(menu[m], k, by) }))}</li>)}</ul>}
-          </li>
-        ))}
-      </ul>
-      {JSON.stringify(menu) !== JSON.stringify(MENU) && <button className="quiet reset" onClick={() => setPrefs({ menu: MENU })}>Back to the standard menu</button>}
-    </section>
-  )
-}
-
 function HourField({ value, label, onSave }: { value: number; label: string; onSave: (m: number) => void }) {
   const [text, setText] = useState(clock(value % 1440)), { hours } = usePrefs()
   useEffect(() => setText(clock(value % 1440)), [value, hours])
@@ -101,6 +72,7 @@ const saveFile = (text: string, name: string) => {
 export function Settings() {
   const { notify, data, today } = useApp(), prefs = usePrefs(), { profile } = data
   const [name, setName] = useState(profile?.name ?? '')
+  const [menu, setMenu] = useState(false)
   const safety = useLiveQuery(() => db.safety.toArray(), [])?.at(-1)
   const between = (from: number, to: number) => {
     const end = to === 0 ? 1440 : to
@@ -150,11 +122,16 @@ export function Settings() {
           <div className="colors">{prefs.palette.filter(c => !COLORS.includes(c)).map(c => <button key={c} style={paint(c)} title={c} aria-label={`Remove ${c}`} onClick={() => setPrefs({ palette: prefs.palette.filter(x => x !== c) })} />)}</div>
         </section>
       )}
-      <MenuEditor />
+      <section>
+        <h2>Menu</h2>
+        <p>Rename, hide and rearrange pages, and make your own groups.</p>
+        <div className="row"><button className="secondary" onClick={() => setMenu(true)}>Edit the menu</button></div>
+        {menu && <MenuEditor close={() => setMenu(false)} />}
+      </section>
       <section>
         <h2>Your data</h2>
         <p>Everything you enter stays in this browser on this device. Clearing the browser’s site data erases it, so save a backup now and then.</p>
-        {safety && <p className="hint">Before the big update, the app kept a copy of your data from {shortDate(safety.day)}. <button className="link" onClick={() => saveFile(safety.text, `yagmi-before-update-${safety.day}.json`)}>Save that copy</button></p>}
+        {safety && <p className="hint">Before the last big update, the app kept a copy of your data from {shortDate(safety.day)}. <button className="link" onClick={() => saveFile(safety.text, `yagmi-before-update-${safety.day}.json`)}>Save that copy</button></p>}
         <div className="data-actions">
           <button className="primary" onClick={() => void save()}>Save a backup</button>
           <label className="file">Load a backup<input type="file" accept="application/json,.json" onChange={e => void load(e)} /></label>

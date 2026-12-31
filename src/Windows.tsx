@@ -1,0 +1,37 @@
+import { useEffect, useRef } from 'react'
+import { openUnder } from './logic'
+import { useApp, type Kind, type Preset, type Table } from './app-context'
+import { FurtherForm, GoalForm } from './GoalForm'
+import { HabitForm } from './HabitForm'
+import { TaskForm } from './TaskForm'
+import { ViewWindow } from './View'
+import { VisionForm } from './Vision'
+
+export type Win = { mode: 'view'; table: Table; id: string; moving: boolean } | { mode: 'edit' | 'further'; table: Table; id: string } | { mode: 'new'; kind: Kind; preset: Preset }
+
+/** The window on top of the page. Going from one item to a linked one keeps the way back. */
+export function Windows({ stack, close }: { stack: Win[]; close: () => void }) {
+  const { data } = useApp(), w = stack.at(-1)
+  if (!w) return null
+  const key = `${stack.length}${w.mode}${'id' in w ? w.id : w.kind}${w.mode === 'view' && w.moving}`
+  if (w.mode === 'view') return <ViewWindow key={key} table={w.table} id={w.id} moving={w.moving} deeper={stack.length > 1} close={close} />
+  const id = w.mode === 'new' ? null : w.id, preset = w.mode === 'new' ? w.preset : {}, kind: Kind = w.mode === 'new' ? w.kind : w.table, find = <T extends { id: string }>(l: T[]) => l.find(x => x.id === id) ?? null
+  if (w.mode === 'further') { const g = find(data.goals); return g && <FurtherForm key={key} goal={g} /> }
+  if (kind === 'visions') return <VisionForm key={key} vision={find(data.visions)} statement={id === 'me'} />
+  if (kind === 'goals') return <GoalForm key={key} goal={find(data.goals)} preset={preset} />
+  if (kind === 'habits') return <HabitForm key={key} habit={find(data.habits)} preset={preset} />
+  return <TaskForm key={key} task={find(data.tasks)} project={kind === 'projects'} preset={preset} />
+}
+
+/** Asks before completing something that open items still serve. */
+export function Guard({ table, id, onReview, onAnyway, onClose }: { table: 'goals' | 'visions'; id: string; onReview: () => void; onAnyway: () => void; onClose: () => void }) {
+  const { data } = useApp(), ref = useRef<HTMLDialogElement>(null), u = openUnder(data, table === 'goals' ? { goalId: id } : { visionId: id }), n = u.goals.length + u.habits.length + u.tasks.length
+  useEffect(() => { ref.current!.showModal() }, [])
+  return (
+    <dialog ref={ref} className="ask guard" aria-label="Before you complete it" onCancel={e => { e.preventDefault(); onClose() }}>
+      <h2>{n === 1 ? 'One open item still serves' : `${n} open items still serve`} this {table === 'goals' ? 'goal' : 'vision'}</h2>
+      <p>If you complete it now, {n === 1 ? 'it' : 'they'} will be unlinked. We recommend moving {n === 1 ? 'it' : 'them'} first.</p>
+      <div className="dialog-actions"><button className="quiet" onClick={onAnyway}>Complete anyway</button><button className="secondary" onClick={onClose}>Cancel</button><button className="primary" autoFocus onClick={onReview}>Review {n === 1 ? 'it' : 'them'}</button></div>
+    </dialog>
+  )
+}

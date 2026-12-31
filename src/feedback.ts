@@ -66,7 +66,8 @@ export function cheer(from: Element, level: Level, delay = 0, own = '') {
     el.setAttribute('aria-hidden', 'true')
     el.style.left = `${box.left + box.width / 2}px`
     el.style.top = `${box.top + box.height / 3}px`
-    document.body.append(el)
+    // An open window lies over the page, so its emojis have to be inside of it.
+    ;(from.closest('dialog') ?? document.body).append(el)
     const side = (i - (emojis.length - 1) / 2) * 34 + (Math.random() - 0.5) * 16, rise = 90 + Math.random() * 60, tilt = (Math.random() - 0.5) * 50
     const at = (x: number, y: number, s: number, r: number) => `translate(-50%, -50%) translate(${x}px, ${y}px) scale(${s}) rotate(${r}deg)`
     el.animate([
@@ -76,6 +77,44 @@ export function cheer(from: Element, level: Level, delay = 0, own = '') {
       { transform: at(side * 1.1, -rise, 0.9, tilt), opacity: 0 },
     ], { duration: 1150, delay: delay * 1000 + i * 50, easing: 'ease-out', fill: 'both' }).onfinish = () => el.remove()
   })
+}
+
+/** Two short bursts of a low, rattling tone. */
+export function playCroak(delay = 0) {
+  if (!getPrefs().sound) return
+  try {
+    ctx ??= new AudioContext()
+    if (ctx.state === 'suspended') void ctx.resume()
+    for (const [at, from, to, length] of [[0, 120, 165, 0.16], [0.22, 135, 210, 0.24]]) {
+      const t = ctx.currentTime + delay + at, tone = ctx.createOscillator(), rattle = ctx.createOscillator(), depth = ctx.createGain(), throat = ctx.createBiquadFilter(), amp = ctx.createGain()
+      tone.type = 'sawtooth'
+      tone.frequency.setValueAtTime(from, t); tone.frequency.linearRampToValueAtTime(to, t + length)
+      rattle.type = 'square'; rattle.frequency.value = 38
+      throat.type = 'bandpass'; throat.Q.value = 3.2
+      throat.frequency.setValueAtTime(620, t); throat.frequency.linearRampToValueAtTime(1250, t + length)
+      amp.gain.setValueAtTime(0.0001, t); amp.gain.exponentialRampToValueAtTime(0.3, t + 0.02); amp.gain.exponentialRampToValueAtTime(0.0001, t + length)
+      const pulse = ctx.createGain()
+      pulse.gain.value = 0.55; depth.gain.value = 0.45
+      rattle.connect(depth).connect(pulse.gain)
+      tone.connect(throat).connect(pulse).connect(amp).connect(ctx.destination)
+      for (const o of [tone, rattle]) { o.start(t); o.stop(t + length + 0.05) }
+    }
+  } catch { /* no audio available */ }
+}
+/** The one thing of the day is done: it rains frogs. */
+export function frogRain(from: Element, delay = 0) {
+  playCroak(delay + 0.15)
+  if (!moving()) return
+  const host = from.closest('dialog') ?? document.body
+  for (let i = 0; i < 34; i++) {
+    const el = document.createElement('span'), size = 1.2 + Math.random() * 1.9, turn = (Math.random() - 0.5) * 540, drift = (Math.random() - 0.5) * 120
+    el.className = 'float'
+    el.textContent = '🐸'
+    el.setAttribute('aria-hidden', 'true')
+    Object.assign(el.style, { left: `${Math.random() * 100}vw`, top: '-3rem', fontSize: `${size}rem` })
+    host.append(el)
+    el.animate([{ transform: 'none' }, { transform: `translate(${drift}px, calc(100vh + 6rem)) rotate(${turn}deg)` }], { duration: 1500 + Math.random() * 1300, delay: delay * 1000 + Math.random() * 1100, easing: 'cubic-bezier(.4, .05, .9, .7)', fill: 'both' }).onfinish = () => el.remove()
+  }
 }
 
 /** Everything planned for today is done. */

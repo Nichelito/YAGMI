@@ -1,24 +1,21 @@
-import type { MouseEvent } from 'react'
-import { activity, areaScores, attention, daySummary, fireDays, goalState, lookOf, type Attention } from './logic'
-import { spotOf, useApp } from './app-context'
+import { activity, areaScores, attention, daySummary, fireDays, goalIcon, goalState, type Attention } from './logic'
+import { useApp, type Table } from './app-context'
 import { DayBars, MomentumCard, Stretch } from './Bars'
 import { Calendar, MomentumChart, Wheel } from './charts'
-import type { Page } from './prefs'
 
-const PAGE: Record<Attention['kind'], Page> = { task: 'tasks', project: 'projects', goal: 'goals', habit: 'today' }
+const TABLE: Record<Attention['kind'], Table> = { task: 'tasks', project: 'tasks', goal: 'goals', habit: 'habits' }
 const MOST = 6
 
 export function Dashboard() {
-  const { data, today, points, go, openTask } = useApp()
+  const { data, today, points, view } = useApp()
   const all = attention(data, today), list = all.slice(0, MOST), scores = areaScores(data, today), { done, total } = daySummary(data, today, today).all, fire = fireDays(points)
   const goals = data.goals.map(g => ({ g, s: goalState(data, g, today) })).filter(x => x.s.status !== 'reached' && x.s.status !== 'done').slice(0, 4)
-  const open = (a: Attention) => (e: MouseEvent) => (a.kind === 'task' || a.kind === 'project' ? openTask(a.id, spotOf(e.currentTarget)) : go(PAGE[a.kind]))
   return (
     <div className="dashboard">
       <div className="page-head"><h1>{all.length ? `${all.length} ${all.length === 1 ? 'thing needs' : 'things need'} you` : 'All under control'}</h1></div>
       <div className="columns">
         <section>
-          {list.length > 0 ? <ul className="attention">{list.map(a => <li key={a.kind + a.id} data-urgent={a.urgent}><button onClick={open(a)}><strong>{a.icon} {a.title}</strong><span>{a.why}</span></button></li>)}</ul>
+          {list.length > 0 ? <ul className="attention">{list.map(a => <li key={a.kind + a.id} data-urgent={a.urgent}><button onClick={() => view(TABLE[a.kind], a.id)}><strong>{a.icon} {a.title}</strong><span>{a.why}</span></button></li>)}</ul>
             : <p className="hint">Nothing overdue, due soon or marked high priority.</p>}
           {all.length > MOST && <p className="hint">and {all.length - MOST} more in Tasks, Projects and Goals.</p>}
           <h2>Today</h2>
@@ -28,7 +25,7 @@ export function Dashboard() {
           {goals.length > 0 && (
             <>
               <h2>Goals</h2>
-              <ul className="goal-lines">{goals.map(({ g, s }) => <li key={g.id} data-status={s.status}><button onClick={() => go('goals')}><span>{lookOf(data, g).icon} {g.name}</span><span className="num">{Math.round(s.portion * 100)}%</span></button><div className="progress-line"><i style={{ width: `${s.portion * 100}%` }} /></div></li>)}</ul>
+              <ul className="goal-lines">{goals.map(({ g, s }) => <li key={g.id} data-status={s.status}><button onClick={() => view('goals', g.id)}><span>{goalIcon(g)} {g.name}</span><span className="num">{Math.round(s.portion * 100)}%</span></button><div className="progress-line"><i style={{ width: `${s.portion * 100}%` }} /></div></li>)}</ul>
             </>
           )}
         </section>

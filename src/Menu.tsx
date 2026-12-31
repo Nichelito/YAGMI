@@ -1,27 +1,24 @@
 import { useLayoutEffect } from 'react'
-import { getPrefs, setPrefs, usePrefs, type MenuItem, type Page } from './prefs'
+import { getPrefs, setPrefs, usePrefs, type Page } from './prefs'
 import { arrowKeys, Chevron, PopButton } from './ui'
 
-const NAMES: Record<MenuItem, string> = {
-  today: 'Today', dashboard: 'Dashboard', activity: 'Activity', structure: 'Structure', projects: 'Projects', tasks: 'Tasks', calendar: 'Calendar', vision: 'Vision', goals: 'Goals', habits: 'Habits', settings: 'Settings',
-}
-export const standardName = (m: MenuItem) => NAMES[m]
-export const menuName = (m: MenuItem) => getPrefs().menu.names[m]?.trim() || NAMES[m]
+const NAMES: Record<Page, string> = { today: 'Today', dashboard: 'Dashboard', projects: 'Projects', tasks: 'Tasks', calendar: 'Calendar', vision: 'Vision', goals: 'Goals', habits: 'Habits', notes: 'Notes', settings: 'Settings' }
+export const standardName = (p: Page) => NAMES[p]
+export const menuName = (p: Page) => getPrefs().menu.names[p]?.trim() || NAMES[p]
 
 export function Menu({ page }: { page: Page }) {
   const { menu, theme } = usePrefs()
-  const shown = <T extends MenuItem>(list: T[]) => list.filter(m => !menu.hidden.includes(m))
   useLayoutEffect(() => { document.querySelector('nav [aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' }) }, [page])
-  const link = (p: Page, close?: () => void) => <a key={p} href={`#${p}`} aria-current={p === page ? 'page' : undefined} onClick={close}>{menuName(p)}</a>
+  const link = (p: Page, close?: () => void) => !menu.hidden.includes(p) && <a key={p} href={`#${p}`} aria-current={p === page ? 'page' : undefined} onClick={close}>{menuName(p)}</a>
   return (
     <header className="top">
       <a className="brand" href="#today">YAGMI</a>
       <nav aria-label="Pages">
-        {shown(menu.top).map(m => {
-          if (m !== 'activity' && m !== 'structure') return link(m)
-          const pages = shown(menu[m]), here = pages.find(p => p === page)
+        {menu.items.map(m => {
+          if (typeof m === 'string') return link(m)
+          const pages = m.pages.filter(p => !menu.hidden.includes(p)), here = pages.find(p => p === page), name = m.name.trim() || 'Group'
           return pages.length > 0 && (
-            <PopButton key={m} label={menuName(m)} className="nav-group" panel="list menu-list" aria-current={here ? 'page' : undefined} button={<>{here ? <><span className="nav-in">{menuName(m)}</span> {menuName(here)}</> : menuName(m)}<Chevron /></>}>
+            <PopButton key={m.id} label={name} className="nav-group" panel="list menu-list" aria-current={here ? 'page' : undefined} button={<>{here ? <><span className="nav-in">{name}</span> {menuName(here)}</> : name}<Chevron /></>}>
               {close => <div onKeyDown={arrowKeys}>{pages.map(p => link(p, close))}</div>}
             </PopButton>
           )

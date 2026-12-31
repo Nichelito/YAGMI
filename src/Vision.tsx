@@ -1,17 +1,17 @@
 import { useState, type ClipboardEvent, type CSSProperties, type FormEvent } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { addImage, db, dropImage, editVision, saveProfile, saveVision } from './db'
-import { goalState, shortDate, visionOf, type Vision as Dream } from './logic'
+import { shortDate, type Vision as Dream } from './logic'
 import { useApp } from './app-context'
 import { paint } from './colors'
-import { celebrate, cheer } from './feedback'
 import { EmojiPicker } from './EmojiPicker'
 import { download, shrink } from './image'
-import { AreaPick, ColorPick, Modal } from './ui'
+import { usePress } from './press'
+import { AreaPick, ColorPick, count, Modal } from './ui'
 
-const useImage = (id: string | null) => useLiveQuery(async () => (id ? ((await db.images.get(id))?.data ?? '') : ''), [id], '')
-const cover = (data: string) => (data ? ({ backgroundImage: `url("${data}")` } as CSSProperties) : undefined)
-const HELP = ['How will you feel once it is real?', 'What do you see, hear and smell? Who is around you?', 'What becomes possible?', 'What will it ask of you: new responsibilities, things you give up?']
+export const useImage = (id: string | null) => useLiveQuery(async () => (id ? ((await db.images.get(id))?.data ?? '') : ''), [id], '')
+export const cover = (data: string) => (data ? ({ backgroundImage: `url("${data}")` } as CSSProperties) : undefined)
+export const HELP = ['How will you feel once it is real?', 'What do you see, hear and smell? Who is around you?', 'What becomes possible?', 'What will it ask of you: new responsibilities, things you give up?']
 
 /** Choose, paste or download a picture. It is made small and kept inside the app. */
 function ImageField({ value, onChange }: { value: string; onChange: (data: string) => void }) {
@@ -34,8 +34,8 @@ function ImageField({ value, onChange }: { value: string; onChange: (data: strin
 }
 
 /** The form for a vision, and for the life statement, which is written the same way. */
-function VisionDialog({ vision, statement = false, close }: { vision: Dream | null; statement?: boolean; close: () => void }) {
-  const { data, today, notify } = useApp(), me = data.profile, from = statement ? me : vision, picture = useImage(from?.image ?? null)
+export function VisionForm({ vision, statement = false }: { vision: Dream | null; statement?: boolean }) {
+  const { data, today, notify, back: close } = useApp(), me = data.profile, from = statement ? me : vision, picture = useImage(from?.image ?? null)
   const [f, set] = useState({ name: statement ? (me?.statement ?? '') : (vision?.name ?? ''), text: from?.text ?? '', icon: from?.icon ?? (statement ? '🌟' : ''), color: from?.color ?? '', areaId: vision?.areaId ?? null, image: null as string | null })
   const put = (c: Partial<typeof f>) => set(old => ({ ...old, ...c })), shown = f.image ?? picture
   const save = async (e: FormEvent) => {
@@ -50,17 +50,16 @@ function VisionDialog({ vision, statement = false, close }: { vision: Dream | nu
   const remove = () => {
     void editVision(vision!.id, { deleted: true })
     notify({ text: `Deleted “${vision!.name}”. Its goals and habits are kept.`, undo: () => void editVision(vision!.id, { deleted: false }) })
-    close()
   }
   return (
-    <Modal value={f} name={statement ? 'your life statement' : f.name.trim() || 'this vision'} onClose={close} className="wide-dialog">
+    <Modal value={f} name={statement ? 'your life statement' : f.name.trim() || 'this vision'} onClose={close} className="form-window wide-dialog">
       {() => (
         <form onSubmit={e => void save(e)}>
           <h2>{statement ? 'Your life statement' : vision ? 'Edit vision' : 'New vision'}</h2>
           {statement ? <label className="field">Who will you be, what will you give in return, and by when?<textarea className="text" autoFocus rows={4} value={f.name} onChange={e => put({ name: e.target.value })} maxLength={1200} placeholder={`I${me?.name ? `, ${me.name},` : ''} will … In return I will give … By … I will have …`} /></label>
-            : <label className="field">What is the dream?<input className="text" autoFocus required value={f.name} onChange={e => put({ name: e.target.value })} maxLength={100} placeholder="A house by the sea" /></label>}
+            : <label className="field">What is the dream?<input className="text" autoFocus={!vision} required value={f.name} onChange={e => put({ name: e.target.value })} maxLength={100} placeholder="A house by the sea" /></label>}
           <div className="row"><EmojiPicker value={f.icon} onPick={icon => put({ icon })} label="Emoji" />{!statement && <AreaPick value={f.areaId} onPick={areaId => put({ areaId })} />}<ColorPick value={f.color} onPick={color => put({ color })} /></div>
-          {!statement && <p className="hint">Goals, projects, tasks and habits linked to it take this emoji, colour and area.</p>}
+          {!statement && <p className="hint">Goals, projects, tasks and habits linked to it take this colour and area.</p>}
           <fieldset><legend>Picture</legend><ImageField value={shown} onChange={image => put({ image })} /></fieldset>
           <label className="field">{statement ? 'The longer story' : 'Describe it as if you were there'}<textarea className="text" rows={9} value={f.text} onChange={e => put({ text: e.target.value })} placeholder={HELP.join('\n')} /></label>
           <div className="dialog-actions">
@@ -73,58 +72,30 @@ function VisionDialog({ vision, statement = false, close }: { vision: Dream | nu
   )
 }
 
-/** The whole story, with its picture on top. */
-function Story({ vision: v, onEdit, onClose }: { vision: Dream | null; onEdit: () => void; onClose: () => void }) {
-  const { data, today, go } = useApp(), me = data.profile, x = v ?? me!, picture = useImage(x.image)
-  const goals = v ? data.goals.filter(g => visionOf(data, g)?.id === v.id) : [], habits = v ? data.habits.filter(h => visionOf(data, h)?.id === v.id) : [], projects = v ? data.tasks.filter(t => t.isProject && visionOf(data, t)?.id === v.id) : []
+function Card({ vision: v }: { vision: Dream }) {
+  const { data, view, edit } = useApp(), picture = useImage(v.image), area = data.areas.find(a => a.id === v.areaId), goals = data.goals.filter(g => g.visionId === v.id && !g.doneDay).length, press = usePress(() => view('visions', v.id), () => edit('visions', v.id))
   return (
-    <Modal name={v?.name ?? 'your life statement'} onClose={onClose} className="story">
-      {close => (
-        <article style={paint(x.color || '#7a3fe0')}>
-          <div className="story-cover" style={cover(picture)} data-plain={!picture} />
-          <div className="story-body">
-            <span className="story-icon">{x.icon}</span>
-            <div className="section-head">{v ? <h2>{v.name}</h2> : <span />}<span><button className="quiet" onClick={onEdit}>Edit</button><button className="quiet" autoFocus onClick={close}>Close</button></span></div>
-            {!v && <p className="statement">{me!.statement}</p>}
-            {v?.doneDay && <p className="hint">Achieved on {shortDate(v.doneDay)}</p>}
-            {x.text ? x.text.split(/\n{2,}/).map((p, i) => <p key={i} className="story-text">{p}</p>) : <p className="hint">Nothing written yet. {HELP[0]}</p>}
-            {goals.length > 0 && <><h3>Goals</h3><ul className="goal-lines">{goals.map(g => { const s = goalState(data, g, today); return <li key={g.id}><button onClick={() => { close(); go('goals') }}><span>{g.name}</span><span className="num">{s.status === 'done' ? 'Completed' : `${Math.round(s.portion * 100)}%`}</span></button><div className="progress-line"><i style={{ width: `${s.portion * 100}%` }} /></div></li> })}</ul></>}
-            {(habits.length > 0 || projects.length > 0) && <><h3>What moves it forward</h3><div className="fed">{habits.map(h => <button key={h.id} className="tag" onClick={() => { close(); go('habits') }}>{h.icon} {h.name}</button>)}{projects.map(p => <button key={p.id} className="tag" onClick={() => { close(); go('projects') }}>{p.title}</button>)}</div></>}
-            {v && <div className="row story-end">{v.doneDay ? <button className="quiet" onClick={() => void editVision(v.id, { doneDay: null })}>Not achieved after all</button> : <button className="secondary" onClick={e => { cheer(e.currentTarget, 3); celebrate(0); void editVision(v.id, { doneDay: today }) }}>I achieved this</button>}</div>}
-          </div>
-        </article>
-      )}
-    </Modal>
-  )
-}
-
-function Card({ vision: v, onOpen }: { vision: Dream; onOpen: () => void }) {
-  const { data } = useApp(), picture = useImage(v.image), area = data.areas.find(a => a.id === v.areaId), goals = data.goals.filter(g => g.visionId === v.id && !g.doneDay).length
-  return (
-    <button className="vision-card" style={{ ...paint(v.color || '#7a3fe0'), ...cover(picture) }} data-plain={!picture} data-done={!!v.doneDay} onClick={onOpen}>
+    <button className="vision-card" style={{ ...paint(v.color || '#7a3fe0'), ...cover(picture) }} data-plain={!picture} data-done={!!v.doneDay} {...press}>
       <span className="vision-text"><span className="story-icon">{v.icon}</span><strong>{v.name}</strong><span>{[v.doneDay && `Achieved on ${shortDate(v.doneDay)}`, area?.name, goals > 0 && `${goals} goal${goals === 1 ? '' : 's'}`].filter(Boolean).join(' · ')}</span></span>
     </button>
   )
 }
 
 export function Vision() {
-  const { visions, profile: me } = useApp().data, picture = useImage(me?.image ?? null)
-  const [open, setOpen] = useState<string | null>(null)
-  const [edit, setEdit] = useState<string | null>(null)
-  const find = (id: string | null) => visions.find(v => v.id === id) ?? null, list = [...visions].sort((a, b) => Number(!!a.doneDay) - Number(!!b.doneDay))
+  const { data: { visions, profile: me }, view, edit, create } = useApp(), picture = useImage(me?.image ?? null), open = visions.filter(v => !v.doneDay), done = visions.filter(v => v.doneDay)
+  const press = usePress(() => (me?.statement ? view : edit)('visions', 'me'), () => edit('visions', 'me'))
   return (
     <>
-      <button className="statement-banner" style={{ ...paint(me?.color || '#7a3fe0'), ...cover(picture) }} data-plain={!picture} onClick={() => (me?.statement ? setOpen('me') : setEdit('me'))}>
+      <button className="statement-banner" style={{ ...paint(me?.color || '#7a3fe0'), ...cover(picture) }} data-plain={!picture} {...press}>
         <span className="vision-text">
           <span className="story-icon">{me?.icon || '🌟'}</span>
           {me?.statement ? <span className="statement">{me.statement}</span> : <><strong>Write your life statement</strong><span>Who you will be, what you will give for it, and by when. Everything else in here serves it.</span></>}
         </span>
       </button>
-      <div className="page-head"><h1>Vision</h1><button className="primary" onClick={() => setEdit('new')}>Add vision</button></div>
+      <div className="page-head"><h1>Vision</h1><button className="primary" onClick={() => create('visions')}>Add vision</button></div>
       {!visions.length && <p>A vision is a dream you can see: what it looks like, how it feels, who is there. Goals, projects and habits can then grow from it.</p>}
-      <div className="visions">{list.map(v => <Card key={v.id} vision={v} onOpen={() => setOpen(v.id)} />)}</div>
-      {open && (open === 'me' ? me : find(open)) && <Story vision={find(open)} onEdit={() => { setEdit(open); setOpen(null) }} onClose={() => setOpen(null)} />}
-      {edit && <VisionDialog key={edit} vision={find(edit)} statement={edit === 'me'} close={() => setEdit(null)} />}
+      <div className="visions">{open.map(v => <Card key={v.id} vision={v} />)}</div>
+      {done.length > 0 && <details className="completed"><summary>Achieved <span>{count(done.length, 'vision')}</span></summary><div className="visions">{done.map(v => <Card key={v.id} vision={v} />)}</div></details>}
     </>
   )
 }

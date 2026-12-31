@@ -1,11 +1,17 @@
 import { createContext, useContext } from 'react'
-import type { Checkin, Data, Habit, Point, Task } from './logic'
+import type { Checkin, Data, Habit, NoteLink, Point, Task } from './logic'
 import type { Page } from './prefs'
 
 export interface Notice { text: string; undo?: () => void }
 /** A place on screen to open a panel next to. */
 export interface Spot { left: number; top: number; bottom: number }
 export const spotOf = (el: Element): Spot => { const r = el.getBoundingClientRect(); return { left: r.left, top: r.top, bottom: r.bottom } }
+
+/** Where an item is stored. Projects are tasks. The life statement is the vision 'me'. */
+export type Table = NoteLink['table']
+export type Kind = Table | 'projects'
+/** What a new item starts with. */
+export interface Preset { day?: string; start?: number; visionId?: string; goalId?: string; projectId?: string }
 
 export interface App {
   data: Data
@@ -14,13 +20,24 @@ export interface App {
   points: Point[]
   notify: (n: Notice) => void
   go: (p: Page) => void
-  openTask: (id: string, at: Spot) => void
+  /** Opens the window that shows an item. `moving` shows where its open items can be moved to. */
+  view: (table: Table, id: string, moving?: boolean) => void
+  edit: (table: Table, id: string) => void
+  create: (kind: Kind, preset?: Preset) => void
+  /** Gives a goal its next target. */
+  further: (goalId: string) => void
+  /** Back to the window before, or to the page. */
+  back: () => void
+  /** Completes a goal or a vision. Asks first when open items would lose their link. */
+  complete: (table: 'goals' | 'visions', id: string, from: Element) => void
   own: (h: Habit) => Map<string, Checkin>
   /** Records a habit for a day, with sound and animation. */
   setHabit: (h: Habit, day: string, value: number, from: Element) => void
   toggleTask: (t: Task, from: Element) => void
   changeTask: (t: Task, change: Partial<Task>) => void
   removeTask: (t: Task) => void
+  /** Chooses the one thing of a day, or none. */
+  frog: (day: string, id: string | null) => void
 }
 export const AppContext = createContext<App>(null!)
 export const useApp = () => useContext(AppContext)

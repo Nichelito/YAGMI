@@ -9,24 +9,31 @@ export const visionOf = (data: Data, x: { visionId: string | null; goalId?: stri
   if (x.goalId) { const g = data.goals.find(y => y.id === x.goalId); return g ? visionOf(data, g) : null }
   return data.visions.find(v => v.id === x.visionId) ?? null
 }
-export interface Seen extends Look { source: string | null }
+export const goalOf = (data: Data, x: { goalId?: string | null; projectId?: string | null }): Goal | null => {
+  const id = x.projectId ? data.tasks.find(t => t.id === x.projectId)?.goalId : x.goalId
+  return data.goals.find(g => g.id === id) ?? null
+}
+/** The emoji shown where a goal is mentioned. */
+export const goalIcon = (g: Goal) => g.icon || '🎯'
+
+export interface Seen extends Look { source: string | null; sourceIcon: string }
 type Linked = Look & { visionId: string | null; override: boolean; goalId?: string | null; projectId?: string | null }
-/** What an item inherits, or null when it isn't linked to anything. */
+/** What an item is directly linked to, with its colour and area. Null when it stands alone. */
 export function inherited(data: Data, x: Linked): Seen | null {
   const project = x.projectId && data.tasks.find(t => t.id === x.projectId)
-  if (project) return { ...lookOf(data, project), source: project.title }
+  if (project) return { ...lookOf(data, project), source: project.title, sourceIcon: project.icon }
   const goal = x.goalId && data.goals.find(g => g.id === x.goalId)
-  if (goal) return { ...lookOf(data, goal), source: goal.name }
+  if (goal) return { ...lookOf(data, goal), source: goal.name, sourceIcon: goalIcon(goal) }
   const vision = x.visionId && data.visions.find(v => v.id === x.visionId)
-  return vision ? { icon: vision.icon, color: vision.color, areaId: vision.areaId, source: vision.name } : null
+  return vision ? { icon: vision.icon, color: vision.color, areaId: vision.areaId, source: vision.name, sourceIcon: vision.icon } : null
 }
-/** How an item looks: from what it is linked to, or its own when that is unlocked. Without a link it is grey. */
+/** How an item looks: always its own emoji, with the colour and area of what it is linked to, or its own when unlocked. */
 export function lookOf(data: Data, x: Linked): Seen {
   const from = inherited(data, x)
-  if (!from) return { icon: x.icon, color: 'target' in x ? x.color || GREY : GREY, areaId: x.areaId, source: null }
-  // A goal or vision without an emoji or an area leaves the item its own.
-  if (!x.override) return { ...from, icon: from.icon || x.icon, areaId: from.areaId ?? x.areaId }
-  return { icon: x.icon || from.icon, color: x.color || from.color, areaId: x.areaId, source: from.source }
+  if (!from) return { icon: x.icon, color: x.color || GREY, areaId: x.areaId, source: null, sourceIcon: '' }
+  const own = x.override
+  // A goal or vision without an area leaves the item its own.
+  return { icon: x.icon, color: (own && x.color) || from.color, areaId: own ? x.areaId : (from.areaId ?? x.areaId), source: from.source, sourceIcon: from.sourceIcon }
 }
 
 // ---- Tasks ----
@@ -40,29 +47,57 @@ export function placed(t: Task, today: string): { day: string | null; start: num
 /** Adds the days a late task was left open, before its plan changes. */
 export function replan(t: Task, change: Partial<Task>, today: string): Partial<Task> {
   const leaves = 'day' in change || 'doneDay' in change
+  // A frog stays with its day: planning the task for another one hands the frog back.
+  if ('day' in change && !('doneDay' in change) && t.frog && (change.day !== placed(t, today).day || change.span === 'week')) change = { ...change, frog: null }
   if (!leaves || t.doneDay || t.isProject || t.span !== 'day' || !t.day || t.day >= today) return change
   return { ...change, missed: [...t.missed, { from: t.day, to: addDays(today, -1) }] }
 }
 /** What ticking or unticking changes. A finished task sits on the day it was finished. */
-export function toggled(t: Task, today: string, inList = false): Partial<Task> {
+export function toggled(t: Task, today: string, inList = false, frog = false): Partial<Task> {
   if (t.doneDay) return { doneDay: null }
   if (t.isProject || (inList && !t.day)) return { doneDay: today }
-  return replan(t, { doneDay: today, day: today, span: 'day', start: t.day === today && t.span === 'day' ? t.start : null }, today)
+  return replan(t, { doneDay: today, day: today, span: 'day', start: t.day === today && t.span === 'day' ? t.start : null, frog: frog ? today : null }, today)
 }
 const wasOpenOn = (t: Task, day: string, today: string) =>
   t.missed.some(m => m.from <= day && day <= m.to) || (!t.doneDay && t.span === 'day' && !!t.day && t.day <= day && day < today)
+
+/** The one thing of a day, while it is open. An unfinished frog moves along to today, unless a later one was chosen. */
+export function frogOf(tasks: Task[], day: string, today: string): Task | null {
+  if (day < today) return null
+  const open = (t: Task) => !t.doneDay && !t.isProject && t.span === 'day' && placed(t, today).day === day
+  const chosen = day > today ? day : tasks.reduce((m, t) => (t.frog && t.frog <= today && t.frog > m ? t.frog : m), '')
+  return (chosen && tasks.find(t => t.frog === chosen && open(t))) || null
+}
+/** Was this the one thing of that day, and is it done? */
+export const frogDone = (t: Task, day: string) => t.frog === day && t.doneDay === day
+/** Is this task the one thing of the day it is on? */
+export const isFrog = (tasks: Task[], t: Task, today: string) => {
+  if (t.doneDay) return t.frog === t.doneDay
+  const { day } = placed(t, today)
+  return !!t.frog && !!day && frogOf(tasks, day, today)?.id === t.id
+}
+/** What changes when a day gets another frog, or none. Only open tasks give theirs up: finished frogs stay finished. */
+export const chooseFrog = (tasks: Task[], day: string, id: string | null, today: string): { id: string; frog: string | null }[] => [
+  ...tasks.filter(t => t.id !== id && !t.doneDay && t.frog && (day === today ? t.frog <= today : t.frog === day)).map(t => ({ id: t.id, frog: null })),
+  ...(id ? [{ id, frog: day }] : []),
+]
+
 export type TaskSort = 'due' | 'priority'
-/** Tasks of a day: open ones as planned, finished ones on the day they were finished. Late ones come first. */
+/**
+ * Tasks of a day: open ones as planned, finished ones on the day they were finished. The frog comes first, then late
+ * ones. Due means date, time, then priority. Priority means priority, date, then time.
+ */
 export function tasksOn(tasks: Task[], day: string, today: string, sort: TaskSort = 'due'): Task[] {
-  const late = (t: Task) => (day === today && placed(t, today).late ? 0 : 1), start = (t: Task) => placed(t, today).start ?? 1e4
-  const byTime = (a: Task, b: Task) => start(a) - start(b), byWeight = (a: Task, b: Task) => b.priority - a.priority
+  const frog = frogOf(tasks, day, today)?.id
+  const late = (t: Task) => (t.id === frog ? 0 : day === today && placed(t, today).late ? 1 : 2), start = (t: Task) => placed(t, today).start ?? 1e4
+  const byDate = (a: Task, b: Task) => (a.day ?? '').localeCompare(b.day ?? '') || start(a) - start(b), byWeight = (a: Task, b: Task) => b.priority - a.priority
   return tasks.filter(t => {
     if (t.isProject) return false
     if (t.doneDay === day) return t.day !== null
     if (day < today) return wasOpenOn(t, day, today)
     return !t.doneDay && t.span === 'day' && placed(t, today).day === day
   }).sort((a, b) => Number(a.doneDay === day) - Number(b.doneDay === day) || late(a) - late(b)
-    || (sort === 'due' ? (a.day ?? '').localeCompare(b.day ?? '') || byTime(a, b) || byWeight(a, b) : byWeight(a, b) || byTime(a, b)) || a.createdAt - b.createdAt)
+    || (sort === 'due' ? byDate(a, b) || byWeight(a, b) : byWeight(a, b) || byDate(a, b)) || a.createdAt - b.createdAt)
 }
 
 /** Side-by-side columns for calendar entries that overlap. */
@@ -117,6 +152,50 @@ export function goalState(data: Data, g: Goal, today: string): GoalState {
   return { value, portion, status, daysLeft, perWeek: (g.target - value) / Math.max(1, daysLeft / 7), fed }
 }
 
+/** Takes a goal to its next stage. What was reached is kept, with its date. */
+export const nextStage = (g: Goal, value: number, today: string): Pick<Goal, 'stages' | 'from' | 'createdDay'> =>
+  ({ stages: [...g.stages, { from: g.from, start: g.createdDay, target: g.target, due: g.due, value, day: today }], from: value, createdDay: today })
+/** Where a goal stood on every day its number changed, from its first start on. */
+export function goalSeries(data: Data, g: Goal, today: string): { day: string; value: number }[] {
+  const first = g.stages[0], start = first?.start ?? g.createdDay, end = g.doneDay ?? today, sign = g.target < g.from ? -1 : 1
+  const logs = new Map(data.goalLogs.filter(l => l.goalId === g.id).map(l => [l.day, l])), out = [{ day: start, value: first?.from ?? g.from }]
+  let base = out[0].value, at = 0, sum = 0
+  const added = new Map<string, number>()
+  for (const h of [...data.habits, ...data.pastHabits]) {
+    const feeds = h.feeds.filter(f => f.goalId === g.id)
+    if (feeds.length) for (const c of ownOf(data.checkins, h.id).values())
+      if (feeds.some(f => f.from <= c.day && (!f.to || c.day <= f.to))) added.set(c.day, (added.get(c.day) ?? 0) + (ruleOn(h, c.day).measure ? (c.amount ?? 0) : c.level ? 1 : 0))
+  }
+  for (const day of [...new Set([...logs.keys(), ...added.keys()])].filter(d => d >= start && d <= end).sort()) {
+    sum += added.get(day) ?? 0
+    const log = logs.get(day)
+    if (log) { base = log.value; at = log.fed }
+    out.push({ day, value: Math.round((base + (sum - at) * sign) * 100) / 100 })
+  }
+  if (g.doneValue !== null) out.push({ day: end, value: g.doneValue })
+  else if (out.at(-1)!.day < end) out.push({ day: end, value: out.at(-1)!.value })
+  return out
+}
+
+/** What changes for something that loses its link: it keeps the colour and the area it had. */
+export function unlinked(data: Data, x: Goal | Habit | Task, today: string): Partial<Goal & Habit & Task> {
+  const { color, areaId } = lookOf(data, x)
+  return { visionId: null, override: false, color, areaId, ...('goalId' in x && { goalId: null }), ...('feeds' in x && { feeds: setFeed(x.feeds, null, today) }) }
+}
+/** What changes for something that is linked elsewhere. A habit goes on counting if it counted before and the units match. */
+export function relinked(data: Data, x: Goal | Habit | Task, to: { visionId: string | null; goalId: string | null }, today: string): Partial<Goal & Habit & Task> {
+  if (!('goalId' in x)) return { visionId: to.visionId }
+  if (!('feeds' in x)) return to
+  const goal = data.goals.find(g => g.id === to.goalId), m = x.rules[x.rules.length - 1].measure
+  return { ...to, feeds: setFeed(x.feeds, feedsNow(x, x.goalId) && goal && (!m || m.unit === goal.unit) ? goal.id : null, today) }
+}
+
+/** Open things directly linked to a goal or a vision. */
+export function openUnder(data: Data, of: { goalId: string } | { visionId: string }): { goals: Goal[]; habits: Habit[]; tasks: Task[] } {
+  const here = (x: { goalId?: string | null; visionId: string | null }) => ('goalId' in of ? x.goalId === of.goalId : x.visionId === of.visionId && !x.goalId)
+  return { goals: 'visionId' in of ? data.goals.filter(g => g.visionId === of.visionId && !g.doneDay) : [], habits: data.habits.filter(here), tasks: data.tasks.filter(t => !t.doneDay && !t.projectId && here(t)) }
+}
+
 // ---- Days, areas and what needs attention ----
 
 export interface Part { value: number; done: number; total: number }
@@ -167,7 +246,7 @@ export function attention(data: Data, today: string): Attention[] {
   const soon = addDays(today, 7), out: (Attention & { rank: number })[] = []
   for (const t of data.tasks) {
     if (t.doneDay || t.persistent) continue
-    const add = (rank: number, why: string) => out.push({ kind: t.isProject ? 'project' : 'task', id: t.id, icon: lookOf(data, t).icon, title: t.title, why, urgent: rank < 2, rank: rank - t.priority / 10 })
+    const add = (rank: number, why: string) => out.push({ kind: t.isProject ? 'project' : 'task', id: t.id, icon: t.icon, title: t.title, why, urgent: rank < 2, rank: rank - t.priority / 10 })
     const late = t.isProject ? !!t.day && t.day < today : placed(t, today).late
     if (late) add(0, `Overdue since ${nameDay(t.day!, today)}`)
     else if (t.isProject && t.day && t.day <= soon) add(1, `Due ${nameDay(t.day, today)}`)
@@ -176,12 +255,12 @@ export function attention(data: Data, today: string): Attention[] {
   for (const g of data.goals) {
     const { status } = goalState(data, g, today)
     if (status === 'late' || status === 'behind' || status === 'reached')
-      out.push({ kind: 'goal', id: g.id, icon: lookOf(data, g).icon, title: g.name, why: status === 'late' ? 'Past its date' : status === 'behind' ? 'Behind pace' : 'Reached: complete it or go further', urgent: status === 'late', rank: 1.5 })
+      out.push({ kind: 'goal', id: g.id, icon: goalIcon(g), title: g.name, why: status === 'late' ? 'Past its date' : status === 'behind' ? 'Behind pace' : 'Reached: complete it or go further', urgent: status === 'late', rank: 1.5 })
   }
   for (const h of data.habits) {
     const r = ruleOn(h, today), s = standing(h, ownOf(data.checkins, h.id), today)
     if (r.must && r.every.kind !== 'day' && s.due && !s.level)
-      out.push({ kind: 'habit', id: h.id, icon: lookOf(data, h).icon, title: h.name, why: r.every.kind === 'every' ? 'Its turn has come' : `Last chance to complete this ${r.every.kind}`, urgent: false, rank: 1.8 })
+      out.push({ kind: 'habit', id: h.id, icon: h.icon, title: h.name, why: r.every.kind === 'every' ? 'Its turn has come' : `Last chance to complete this ${r.every.kind}`, urgent: false, rank: 1.8 })
   }
   return out.sort((a, b) => a.rank - b.rank).map(({ rank: _, ...a }) => a)
 }

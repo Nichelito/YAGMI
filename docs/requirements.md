@@ -19,26 +19,26 @@ Each screen has one job.
 
 | Where | Screen | What it is for |
 |---|---|---|
-| | Today | Any day: habits as lines, tasks, the progress bar, momentum, the week and the month |
+| | Today | Any day: habits as lines, tasks, the frog (the one thing of the day), the progress bar, momentum, the week and the month |
 | | Dashboard | What needs attention, balance between areas, momentum, days on fire, activity |
-| Activity | Projects | Tasks that hold steps, and standing lists that never finish |
-| Activity | Tasks | Every task in one list, with filters, sorting and a choice of what to show |
+| Activity | Projects | Tasks that hold steps, and persistent lists that never finish |
+| Activity | Tasks | Every task in one list, in columns you choose. Press a column name to sort |
 | Activity | Calendar | Inbox, then day, week, month or the next three months. Drag tasks to a day or an hour |
 | Structure | Vision | The life statement, and dreams with a picture and a story |
-| Structure | Goals | A number to reach by a date. Complete it, or go further with a new one |
+| Structure | Goals | A number to reach by a date. Complete it, or go further with a next stage |
 | Structure | Habits | Add, arrange, fill in past days, streaks, totals and graphs |
+| Tools | Notes | Your own notes, last changed first, pinned ones on top. Tick a box to also see those of tasks, projects, goals or habits |
 | Top right | Settings | Name, theme, dates and times, areas, colours, menu, backup |
 
-Across the app: dark and light theme, emoji with search, sound and animation that can be turned off, works offline after the first visit.
+Across the app: a press opens an item and shows what it is linked to, a right-click (or holding, on a phone) edits it. Projects, Tasks, Goals and Habits share one bar to filter, sort, group and save views. Dark and light theme, emoji with search, sound and animation that can be turned off, works offline after the first visit.
 
 ## Later
 
 - Quick journal: rate the day, a note, three wins or lessons
-- Timers: countdown, stopwatch, intervals (Pomodoro, Tabata, box breathing, your own)
-- Notes in Markdown, with a simple toolbar
+- Timers, under Tools: countdown, stopwatch, intervals (Pomodoro, Tabata, box breathing, your own)
+- Notes: a simple formatting toolbar, `.md` files, several notes on one item
 - Achievements
 - An encrypted space, first with a passphrase on the device, later perhaps with a hosted sync
-- Custom sub-menus
 
 ## After version 1
 
@@ -47,7 +47,7 @@ Linux desktop app (`.deb`), then Android, then sync between devices, then other 
 ## Decisions
 
 - **Browser version first**, published with GitHub Pages, so that changes can be tested within minutes.
-- **Links:** vision, then goal, then project, task and habit. A linked item takes its colour, emoji and area from what it is linked to, until it is unlocked. Without a link, habits are grey.
+- **Links:** vision, then goal, then project, task and habit. A linked item takes its colour and area from what it is linked to, until it is unlocked. Emojis are never passed on. New items without a link start grey.
 - **Feeding a goal:** a habit can count towards its goal, from the day it is connected. It then shares the goal's unit. Unlocking the unit stops the feeding, and what was counted stays counted.
 - **Must and Nice-to:** Musts and tasks make up the day's 100% and momentum. Nice-tos can only add, a little.
 - **How often:** daily, weekly, monthly or every few days, with the days it shows up. An amount is meant each time, or in total for the week or month. A habit counts against a day only on its last chance.
@@ -57,6 +57,12 @@ Linux desktop app (`.deb`), then Android, then sync between devices, then other 
 - **Momentum:** each Must done moves it 10% of the way towards 100 (5% at commit, 15% at the bonus). Each miss costs a tenth. Musts of a day are averaged. Today can only raise it, so it settles at the share of Musts kept.
 - **Trend:** up once today is ahead of yesterday, otherwise the direction of the last finished days. Down only after three falling days.
 - **Ranks:** 0 Hesitant, 10 Initiator, 25 Builder, 50 Relentless, 90 ON FIRE. Real quotes carry their source and were checked against it.
+- **The frog** belongs to a day, not to a task, so no form shows it. It is always on top of its day. Unfinished, it moves along to the next day, unless that day has its own: then it is a normal overdue task. Planning the task for another day gives the frog back.
+- **Order of a day's tasks:** the frog, overdue ones, the rest, finished ones. "Due" goes by date, time, then priority. "Priority" goes by priority, date, then time.
+- **Going further** keeps the same goal and adds a stage. The card shows the last one reached, the window shows all of them on a graph.
+- **Completing a goal or vision with open items** asks first. Completed anyway, those items lose the link and keep their colour and area. Completed things leave the filters and rest in a closed list.
+- **Views:** groups of rules joined by "or where", rules in a group joined by "and". Today follows the sorting and grouping of Habits, not its filters. An own order can only be dragged while sorting by it. Dragging to another group changes what that group stands for.
+- **Notes** are records of their own, linked to at most one item, one per item for now. The first line is the title. Pinning doesn't count as a change.
 - **Overdue tasks** move along to today. The days they were left open are remembered, so past days stay honest.
 - **Balance wheel:** the share of planned habits kept in each area over the last 30 days. Nice-tos can add up to 10 points.
 - **Crescendo:** ticks close together each play the next note. After a pause, the day's climb is replayed up to the new note.

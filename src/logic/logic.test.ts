@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it } from 'vitest'
 import {
   activity, addDays, anchorFor, areaScores, attention, clock, COLORS, columns, dateSpan, daySummary, DEFAULT_AREAS, fedBy, fireDays, goalState, GREY, habitRate, isSlot, levelFor, longDate, lookOf,
   momentum, nameDay, newer, ownOf, parseBackup, parseTime, placed, quarterFrom, range, replan, ruleOn, setCalendar, setFeed, standing, streak, tasksOn, toggled, total, trendOf, visionOf, weekNumber, weekOf, withRule,
-  type Checkin, type Data, type Every, type Goal, type GoalLog, type Habit, type Level, type Measure, type Rule, type Task, type Vision,
+  chooseFrog, feedsNow, isFrog, groupChange, unlinked, relinked, conditions, frogDone, frogOf, goalSeries, grouped, matches, nextStage, openUnder, PLAIN, READY, readQuery, sorted, valuesOf,
+  type Checkin, type Condition, type Data, type Every, type Goal, type GoalLog, type Habit, type Level, type Measure, type Rule, type Task, type Vision,
 } from '.'
 
 const ALL = [0, 1, 2, 3, 4, 5, 6], stamp = { updatedAt: 1, deleted: false }
@@ -16,14 +17,14 @@ const tick = (day: string, level: Level = 2, habitId = 'h', amount: number | nul
 const own = (c: Checkin[], id = 'h') => ownOf(c, id)
 const task = (over: Partial<Task> = {}): Task => ({
   id: 't', title: 'x', createdAt: 1, icon: '', color: '', areaId: null, visionId: null, goalId: null, override: false, priority: 0, day: null, span: 'day', start: null, minutes: 60,
-  doneDay: null, isProject: false, persistent: false, projectId: null, missed: [], ...stamp, ...over,
+  doneDay: null, isProject: false, persistent: false, projectId: null, frog: null, missed: [], ...stamp, ...over,
 })
 const vision = (over: Partial<Vision> = {}): Vision => ({ id: 'v', name: 'Actor', text: '', image: null, icon: '🎬', color: '#112233', areaId: 'work', order: 0, createdDay: '2026-03-01', doneDay: null, ...stamp, ...over })
 const goal = (over: Partial<Goal> = {}): Goal => ({
-  id: 'g', name: 'Pages', visionId: null, override: false, icon: '', color: '', areaId: null, unit: 'pages', from: 0, target: 1000, createdDay: '2026-03-01', due: '2026-06-09', doneDay: null, doneValue: null, ...stamp, ...over,
+  id: 'g', name: 'Pages', visionId: null, override: false, icon: '', color: '', areaId: null, unit: 'pages', from: 0, target: 1000, createdDay: '2026-03-01', due: '2026-06-09', doneDay: null, doneValue: null, stages: [], ...stamp, ...over,
 })
 const log = (day: string, value: number, fed = 0): GoalLog => ({ id: `g:${day}`, goalId: 'g', day, value, fed, ...stamp })
-const data = (over: Partial<Data> = {}): Data => ({ areas: DEFAULT_AREAS, visions: [], habits: [], pastHabits: [], checkins: [], tasks: [], goals: [], goalLogs: [], profile: null, ...over })
+const data = (over: Partial<Data> = {}): Data => ({ areas: DEFAULT_AREAS, visions: [], habits: [], pastHabits: [], checkins: [], tasks: [], goals: [], goalLogs: [], profile: null, notes: [], ...over })
 const sets: Measure = { unit: 'sets', target: 12, levels: { min: 6, bonus: 15 }, per: 'time' }
 const last = (h: Habit[], c: Checkin[], today: string) => momentum(h, c, today).at(-1)!.value
 const tenDays = range('2026-03-01', '2026-03-10').map(d => tick(d))
@@ -209,15 +210,28 @@ describe('amounts', () => {
 
 describe('links', () => {
   const d = data({ visions: [vision()], goals: [goal({ visionId: 'v' })], tasks: [task({ id: 'p', isProject: true, goalId: 'g', title: 'P' })] })
-  it('passes colour, emoji and area down, until unlocked', () => {
-    const seen = { icon: '🎬', color: '#112233', areaId: 'work' }
-    expect(lookOf(d, habit({ goalId: 'g' }))).toEqual({ ...seen, source: 'Pages' })
-    expect(lookOf(d, task({ projectId: 'p' }))).toEqual({ ...seen, source: 'P' })
+  it('passes colour and area down until unlocked, and leaves the emoji alone', () => {
+    const seen = { color: '#112233', areaId: 'work' }
+    expect(lookOf(d, habit({ goalId: 'g' }))).toEqual({ ...seen, icon: '📖', source: 'Pages', sourceIcon: '🎯' })
+    expect(lookOf(d, task({ projectId: 'p' }))).toEqual({ ...seen, icon: '', source: 'P', sourceIcon: '' })
     expect(lookOf(d, habit({ goalId: 'g', override: true, areaId: 'health', color: '#ff0000' }))).toMatchObject({ icon: '📖', color: '#ff0000', areaId: 'health' })
-    expect(lookOf(d, habit({ color: '#ff0000', areaId: 'fun' }))).toMatchObject({ color: GREY, areaId: 'fun', source: null })
+    expect(lookOf(d, habit({ color: '#ff0000', areaId: 'fun' }))).toMatchObject({ color: '#ff0000', areaId: 'fun', source: null })
+    expect(lookOf(d, habit())).toMatchObject({ color: GREY })
     expect(visionOf(d, task({ projectId: 'p' }))?.id).toBe('v')
-    const bare = data({ goals: [goal()] })
-    expect(lookOf(bare, habit({ goalId: 'g', areaId: 'learning' }))).toMatchObject({ icon: '📖', areaId: 'learning', color: GREY })
+    expect(lookOf(data({ goals: [goal()] }), habit({ goalId: 'g', areaId: 'learning' }))).toMatchObject({ icon: '📖', areaId: 'learning', color: GREY })
+  })
+  it('keeps colour and area when a link ends, and keeps counting only in the same unit', () => {
+    const feeds = [{ goalId: 'g', from: D(1), to: null }], h = habit({ goalId: 'g', feeds }), all = { ...d, goals: [...d.goals, goal({ id: 'km', unit: 'km' })] }
+    expect(unlinked(all, h, D(5))).toEqual({ visionId: null, goalId: null, override: false, color: '#112233', areaId: 'work', feeds: [{ goalId: 'g', from: D(1), to: D(5) }] })
+    const amount = { ...habit({ goalId: 'g', feeds }), rules: [{ ...h.rules[0], measure: { unit: 'pages', target: 5, levels: null, per: 'time' as const } }] }
+    expect(feedsNow(relinked(all, h, { goalId: 'km', visionId: null }, D(5)) as Habit, 'km')).toBe(true)
+    expect(feedsNow(relinked(all, amount, { goalId: 'km', visionId: null }, D(5)) as Habit, 'km')).toBe(false)
+  })
+  it('finds what is still open under a goal or a vision', () => {
+    const all = data({ visions: [vision()], goals: [goal({ visionId: 'v' })], habits: [habit({ goalId: 'g' }), habit({ id: 'x', visionId: 'v' })], tasks: [task({ goalId: 'g' }), task({ id: 'u', goalId: 'g', doneDay: D(1) }), task({ id: 's', projectId: 't' })] })
+    const ids = (o: ReturnType<typeof openUnder>) => [o.goals, o.habits, o.tasks].map(l => l.map(x => x.id))
+    expect(ids(openUnder(all, { goalId: 'g' }))).toEqual([[], ['h'], ['t']])
+    expect(ids(openUnder(all, { visionId: 'v' }))).toEqual([['g'], ['x'], []])
   })
 })
 
@@ -241,6 +255,99 @@ describe('goals', () => {
     expect(at(300, '2026-04-20')).toMatchObject({ value: 300, status: 'behind', daysLeft: 50, perWeek: 98 })
     expect([at(500, '2026-04-20'), at(500, '2026-07-01'), at(1000, '2026-07-01')].map(s => s.status)).toEqual(['on track', 'late', 'reached'])
     expect(at(1200, '2026-07-01', goal({ doneDay: '2026-06-01', doneValue: 1000 }))).toMatchObject({ status: 'done', value: 1000 })
+  })
+})
+
+describe('stages of a goal', () => {
+  it('goes further without losing what was reached', () => {
+    const g = { ...goal(), ...nextStage(goal(), 1010, '2026-04-10'), target: 2000, due: '2026-12-31' }
+    expect(g).toMatchObject({ from: 1010, createdDay: '2026-04-10', stages: [{ from: 0, start: D(1), target: 1000, value: 1010, day: '2026-04-10' }] })
+    const d = data({ goals: [g], goalLogs: [log(D(20), 400), log('2026-04-10', 1010), log('2026-04-20', 1307)] })
+    expect(goalState(d, g, '2026-04-20')).toMatchObject({ value: 1307, portion: 0.3 })
+    expect(goalSeries(d, g, '2026-04-25')).toEqual([[D(1), 0], [D(20), 400], ['2026-04-10', 1010], ['2026-04-20', 1307], ['2026-04-25', 1307]].map(([day, value]) => ({ day, value })))
+  })
+  it('draws what habits added', () => {
+    const h = habit({ goalId: 'g', feeds: [{ goalId: 'g', from: D(3), to: null }] })
+    expect(goalSeries(data({ goals: [goal()], habits: [h], checkins: [2, 3, 5].map(n => tick(D(n))), goalLogs: [log(D(4), 10, 1)] }), goal(), D(5)).map(p => p.value)).toEqual([0, 1, 10, 11])
+  })
+})
+
+describe('the frog', () => {
+  const T = D(10), on = (id: string, day: string, frog: string | null, over: Partial<Task> = {}) => task({ id, day, frog, ...over })
+  it('moves along until it is done, unless a new one was chosen', () => {
+    expect(frogOf([on('a', D(8), D(8))], T, T)?.id).toBe('a')
+    expect(frogOf([on('a', D(8), D(8)), on('b', T, T)], T, T)?.id).toBe('b')
+    expect(frogOf([on('a', D(8), D(8)), on('b', D(9), D(9), { doneDay: D(9) })], T, T)).toBeNull()
+    expect(frogOf([on('a', D(11), D(11))], T, T)).toBeNull()
+    expect(frogOf([on('a', D(11), D(11))], D(11), T)?.id).toBe('a')
+  })
+  it('goes from one task to another, or back', () => {
+    const list = [on('a', D(8), D(8)), on('b', T, T), on('done', T, T, { doneDay: T }), on('later', D(12), D(12))]
+    expect(chooseFrog(list, T, 'a', T)).toEqual([{ id: 'b', frog: null }, { id: 'a', frog: T }])
+    expect(chooseFrog(list, T, null, T).map(c => c.id)).toEqual(['a', 'b'])
+    expect(isFrog(list, list[1], T)).toBe(true)
+    expect([list[0], list[2], list[3]].map(t => isFrog(list, t, T))).toEqual([false, true, true])
+  })
+  it('is always first, before overdue tasks', () => {
+    const list = [on('late', D(8), null, { priority: 3 }), on('high', T, null, { priority: 3 }), on('frog', T, T)]
+    for (const sort of ['due', 'priority'] as const) expect(tasksOn(list, T, T, sort).map(t => t.id)).toEqual(['frog', 'late', 'high'])
+  })
+  it('stays with its day when the task is planned for another one', () => {
+    expect(replan(on('a', T, T), { day: D(12) }, T).frog).toBeNull()
+    expect('frog' in replan(on('a', D(8), D(8)), { day: T }, T)).toBe(false)
+    expect('frog' in replan(on('a', T, T), { priority: 2 }, T)).toBe(false)
+  })
+  it('counts on the day it was done, and leaves room for another', () => {
+    const a = on('a', D(8), D(8)), done = { ...a, ...toggled(a, T, false, true) }
+    expect(frogDone(done, T)).toBe(true)
+    expect(frogOf([done, on('b', T, null)], T, T)).toBeNull()
+    expect(frogOf([done, on('b', T, T)], T, T)?.id).toBe('b')
+  })
+})
+
+describe('lists', () => {
+  const T = D(10), d = data({
+    visions: [vision(), vision({ id: 'old', name: 'Done', doneDay: D(1) })], goals: [goal({ visionId: 'v' }), goal({ id: 'g2', name: 'Km', doneDay: D(2) })],
+    tasks: [task({ id: 'a', title: 'B', day: D(8), areaId: 'health' }), task({ id: 'b', title: 'a', day: T, priority: 3, goalId: 'g' }), task({ id: 'c', title: 'C', areaId: 'fun', priority: 1 }), task({ id: 'd', title: 'D', day: D(12), start: 60, priority: 3 })],
+  })
+  const c = (field: string, ...values: string[]): Condition => ({ field, not: false, values }), ids = (l: { id: string }[]) => l.map(x => x.id)
+  const find = (...where: Condition[][]) => ids(d.tasks.filter(t => matches('tasks', t, { where, sort: [], group: null }, d, T)))
+  it('filters with and, or, any of and none of', () => {
+    expect(find()).toEqual(['a', 'b', 'c', 'd'])
+    expect(find([c('area', 'health', 'fun')])).toEqual(['a', 'c'])
+    expect(find([c('priority', '3'), c('goal', 'g')])).toEqual(['b'])
+    expect(find([c('due', 'overdue')], [c('priority', '3')])).toEqual(['a', 'b', 'd'])
+    expect(find([{ ...c('area', 'health', 'fun'), not: true }])).toEqual(['b', 'd'])
+    expect(find([c('area')], [c('priority', '1')])).toEqual(['c'])
+    expect(conditions({ where: [[c('area'), c('due', '')], []], sort: [], group: null })).toBe(1)
+  })
+  it('sorts by several layers, with empty values last either way', () => {
+    const by = (...sort: [string, boolean][]) => ids(sorted('tasks', d.tasks, sort.map(([field, down]) => ({ field, down })), d, T))
+    expect(by(['priority', false], ['due', true])).toEqual(['d', 'b', 'c', 'a'])
+    expect(by(['due', false])).toEqual(['a', 'b', 'd', 'c'])
+    expect(by(['due', true])).toEqual(['d', 'b', 'a', 'c'])
+    expect(by(['name', false])).toEqual(['b', 'a', 'c', 'd'])
+  })
+  it('groups in a fixed order', () =>
+    expect(grouped('tasks', d.tasks, 'due', d, T).filter(g => g.items.length).map(g => [g.name, ...ids(g.items)])).toEqual([['Overdue', 'a'], ['Today', 'b'], ['Next 7 days', 'd'], ['No date', 'c']]))
+  it('offers active goals and visions only, unless a completed one is already chosen', () => {
+    expect(valuesOf('tasks', 'goal', d, T).map(v => v.id)).toEqual(['g', ''])
+    expect(valuesOf('tasks', 'goal', d, T, ['g2']).map(v => v.id)).toEqual(['g', 'g2', ''])
+    expect(valuesOf('habits', 'vision', d, T).map(v => v.id)).toEqual(['v', ''])
+  })
+  it('changes what a group stands for when something is dragged there', () => {
+    const [a, b] = d.tasks, to = (t: Task, by: string, v: string) => groupChange('tasks', t, by, v, d, T)
+    expect(to(a, 'priority', '2')).toEqual({ priority: 2 })
+    expect(to(a, 'due', 'tomorrow')).toEqual({ day: D(11), span: 'day' })
+    expect(to(a, 'due', 'overdue')).toBeNull()
+    expect(to(a, 'area', 'fun')).toEqual({ areaId: 'fun' })
+    expect(to(b, 'area', 'fun')).toMatchObject({ override: true, areaId: 'fun' })
+    expect(to({ ...a, projectId: 'p' }, 'goal', 'g')).toBeNull()
+  })
+  it('has ready-made views that work, and reads damaged ones safely', () => {
+    for (const kind of ['tasks', 'projects', 'goals', 'habits'] as const) for (const v of READY[kind]) expect(readQuery(kind, v)).toEqual({ where: v.where, sort: v.sort, group: v.group })
+    expect(readQuery('tasks', { where: 'x' })).toBe(PLAIN.tasks)
+    expect(readQuery('tasks', { where: [[{ field: 'constructor', values: [] }]], sort: [{ field: 'nope' }], group: 'x' })).toEqual({ where: [[]], sort: [], group: null })
   })
 })
 
@@ -314,8 +421,8 @@ it('merging keeps the latest edit', () => {
 
 describe('backup', () => {
   const file = (version: number, d: object) => JSON.stringify({ app: 'yagmi', version, ...d })
-  const full = () => ({ areas: DEFAULT_AREAS, visions: [vision()], habits: [habit()], checkins: [tick(D(1))], tasks: [task()], goals: [goal()], goalLogs: [log(D(2), 5)], images: [{ id: 'i', data: 'data:image/png;base64,AAAA', ...stamp }], profile: [] as object[] })
-  it('reads its own format', () => expect(parseBackup(file(4, full())).tables).toEqual(full()))
+  const full = () => ({ areas: DEFAULT_AREAS, visions: [vision()], habits: [habit()], checkins: [tick(D(1))], tasks: [task()], goals: [goal()], goalLogs: [log(D(2), 5)], images: [{ id: 'i', data: 'data:image/png;base64,AAAA', ...stamp }], profile: [] as object[], notes: [{ id: 'n', text: 'Hi\nthere', pinned: true, createdAt: 1, editedAt: 2, link: { table: 'habits', id: 'h' }, ...stamp }] })
+  it('reads its own format', () => expect(parseBackup(file(5, full())).tables).toEqual(full()))
   it('reads backups from the first version', () => {
     const { tables: b } = parseBackup(file(1, {
       habits: [{ id: 'h', name: 'Read', color: 0, days: [1, 2], createdDay: D(1), dreamId: null, updatedAt: 1, deleted: false }],
@@ -338,9 +445,22 @@ describe('backup', () => {
     expect([h.rules[0].must, h.rules[0].measure?.per]).toEqual([true, 'time'])
     expect(last([h], tenDays, D(12))).toBeCloseTo(last([habit()], tenDays, D(12)))
   })
+  it('merges goals that were continued, and renews areas that were never edited', () => {
+    const { stages: _, ...g1 } = goal({ id: 'a', doneDay: D(9), doneValue: 1000 }), { stages: __, ...g2 } = goal({ id: 'b', from: 1000, target: 2000, createdDay: D(9) }), { stages: ___, ...other } = goal({ id: 'c', from: 1000, createdDay: D(9) })
+    const { frog: ____, ...t } = task({ goalId: 'a', doneDay: D(3) }), { notes: _n, ...f } = full()
+    const { tables: b } = parseBackup(file(4, {
+      ...f, goals: [g1, g2, other], goalLogs: [{ ...log(D(5), 600), id: `a:${D(5)}`, goalId: 'a' }, { ...log(D(9), 1000), id: `b:${D(9)}`, goalId: 'b' }], tasks: [t],
+      areas: [{ id: 'health', name: 'Health', icon: '💪', order: 0, updatedAt: 0, deleted: false }, { id: 'work', name: 'My job', icon: '💼', order: 2, updatedAt: 5, deleted: false }, { id: 'mine', name: 'Family', icon: '👪', order: 5, updatedAt: 5, deleted: false }],
+    }))
+    const goals = (b.goals as Goal[]).filter(g => !g.deleted)
+    expect(goals.map(g => [g.id, g.stages.map(s => [s.target, s.day])])).toEqual([['b', [[1000, D(9)]]], ['c', []]])
+    expect((b.tasks[0] as Task).goalId).toBe('b')
+    expect(goalSeries(data({ goals, goalLogs: b.goalLogs as GoalLog[] }), goals[0], D(10)).map(p => p.value)).toEqual([0, 600, 1000, 1000])
+    expect((b.areas as unknown as { name: string; icon: string }[]).map(a => `${a.icon} ${a.name}`)).toEqual(['🧬 Health', '💼 My job', '👪 Family', '👁️ Spirituality'])
+  })
   it('refuses anything else, without half reading it', () => {
     const f = full()
-    for (const t of ['nope', '{}', 'null', file(1, { habits: [{}], checkins: [], tasks: [] }), file(4, { ...f, goals: [{ id: 'g', ...stamp }] }), file(4, { ...f, visions: [vision({ color: 'red;background:url(x)' })] }), file(4, { ...f, images: [{ id: 'i', data: 'https://example.com/x.png', ...stamp }] })])
+    for (const t of ['nope', '{}', 'null', file(1, { habits: [{}], checkins: [], tasks: [] }), file(5, { ...f, goals: [{ id: 'g', ...stamp }] }), file(5, { ...f, visions: [vision({ color: 'red;background:url(x)' })] }), file(5, { ...f, images: [{ id: 'i', data: 'https://example.com/x.png', ...stamp }] })])
       expect(() => parseBackup(t)).toThrow('not a YAGMI backup')
     expect(() => parseBackup(file(9, {}))).toThrow('newer version')
   })
