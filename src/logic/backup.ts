@@ -1,5 +1,5 @@
 import { dayKey, toDate } from './dates'
-import { COLORS, DEFAULT_AREAS, TABLES, type Synced, type TableName } from './types'
+import { TABLES, type Synced, type TableName } from './types'
 
 /** Records in `incoming` that are new, or newer than what we hold. The latest edit wins. */
 export function newer<T extends Synced>(current: T[], incoming: T[]): T[] {
@@ -7,101 +7,13 @@ export function newer<T extends Synced>(current: T[], incoming: T[]): T[] {
   return incoming.filter(r => r.updatedAt > (have.get(r.id) ?? -1))
 }
 
-// ---- Older versions of the data, step by step. Edit times are kept. ----
-
 type Raw = Record<string, unknown>
-export type RawData = Record<string, Raw[]>
-export function upgradeV1(old: RawData): RawData {
-  const key = (h: Raw) => `${h.createdDay} ${h.id}`
-  return {
-    areas: DEFAULT_AREAS as unknown as Raw[],
-    habits: [...old.habits].sort((a, b) => (key(a) < key(b) ? -1 : 1)).map(({ days, ...h }, order) => ({ ...h, icon: '', areaId: null, order, schedule: { kind: 'days', days }, levels: null })),
-    checkins: old.checkins.map(c => ({ ...c, level: 2, amount: null })),
-    tasks: old.tasks.map(t => ({ ...t, areaId: null })),
-  }
-}
-export function upgradeV2(old: RawData): RawData {
-  const learning = DEFAULT_AREAS.find(a => a.id === 'learning')!
-  const known = old.areas.some(a => a.id === learning.id || (!a.deleted && String(a.name).trim().toLowerCase() === 'learning'))
-  return {
-    areas: known ? old.areas : [...old.areas, learning as unknown as Raw],
-    habits: old.habits.map(({ levels, dreamId: _, ...h }) => {
-      const l = levels as { unit: string; amounts: number[] } | null
-      return { ...h, measure: l && { unit: l.unit, target: l.amounts[1], levels: { min: l.amounts[0], bonus: l.amounts[2] } } }
-    }),
-    checkins: old.checkins,
-    tasks: old.tasks.map(t => ({ ...t, projectId: null, priority: 0, span: 'day', start: null, minutes: 60, isProject: false, goalId: null })),
-    goals: [], goalLogs: [],
-  }
-}
-/** Dreams written on goals become visions. Habits become Musts, with dated rules. */
-export function upgradeV3(old: RawData): RawData {
-  const live = old.goals.filter(g => !g.deleted), name = (g: Raw) => String(g.dream ?? '').trim(), slug = (s: string) => `vision-${s.toLowerCase()}`
-  const names = [...new Map(live.filter(g => name(g)).reverse().map(g => [slug(name(g)), name(g)])).entries()].reverse()
-  const visions: Raw[] = names.map(([id, n], order) => {
-    const mine = live.filter(g => slug(name(g)) === id), areas = new Set(mine.map(g => g.areaId)), first = mine[0]
-    return { id, name: n, text: '', image: null, order, icon: '⭐', color: COLORS[order % COLORS.length], areaId: areas.size === 1 ? first.areaId : null, createdDay: first.createdDay, doneDay: null, updatedAt: Math.max(...mine.map(g => g.updatedAt as number)), deleted: false }
-  })
-  const ALL = [0, 1, 2, 3, 4, 5, 6]
-  return {
-    areas: old.areas, checkins: old.checkins, visions, images: [], profile: [],
-    goals: old.goals.map(({ dream: _, ...g }) => {
-      const vision = visions.find(v => v.id === slug(name({ dream: _ })))
-      return { ...g, visionId: vision?.id ?? null, override: !!vision && vision.areaId !== g.areaId, icon: '', color: '', doneDay: null, doneValue: null }
-    }),
-    goalLogs: old.goalLogs.map(l => ({ ...l, fed: 0 })),
-    habits: old.habits.map(({ schedule, measure, color, ...h }) => {
-      const s = schedule as { kind: string; days: number[]; times: number }
-      const every = s.kind === 'days' ? { kind: 'day', days: s.days } : s.kind === 'week' ? { kind: 'week', days: ALL, times: s.times, anchor: 1 } : { kind: 'month', days: ALL, dates: null, times: s.times }
-      return {
-        ...h, color: COLORS[(color as number) % COLORS.length], visionId: null, goalId: null, override: false, moment: 'any', endDay: null, feeds: [],
-        rules: [{ from: h.createdDay, must: true, every, measure: measure ? { ...(measure as Raw), per: 'time' } : null }],
-      }
-    }),
-    // A task whose area differs from that of its project or goal keeps its own.
-    tasks: old.tasks.map(t => {
-      const from = t.projectId ? old.tasks.find(p => p.id === t.projectId) : old.goals.find(g => g.id === t.goalId)
-      return { ...t, visionId: null, icon: '', color: '', override: !!from && !!t.areaId && t.areaId !== from.areaId, persistent: false, missed: [] }
-    }),
-  }
-}
-
-/**
- * Goals that were continued as a second goal become one goal with stages. Life areas that were never edited take their
- * new names and emojis, and Spirituality joins them.
- */
-export function upgradeV4(old: RawData): RawData {
-  const now = new Map(DEFAULT_AREAS.map(a => [a.id, a])), untouched = (a: Raw) => a.updatedAt === 0 && now.has(a.id as string)
-  const areas = old.areas.map(a => (untouched(a) ? (now.get(a.id as string) as unknown as Raw) : now.has(a.id as string) ? a : { ...a, order: (a.order as number) + 1 }))
-  const known = old.areas.some(a => a.id === 'spirituality' || (!a.deleted && String(a.name).trim().toLowerCase() === 'spirituality'))
-  const goals: Raw[] = old.goals.map(g => ({ ...g, stages: [] })), logs = [...old.goalLogs], moved = new Map<unknown, unknown>()
-  const live = goals.filter(g => !g.deleted).sort((a, b) => String(a.createdDay).localeCompare(String(b.createdDay)))
-  for (const next of live) {
-    // "Go further" always left a note of the starting value on the day it created the next goal.
-    const start = logs.find(l => l.goalId === next.id && l.day === next.createdDay && l.value === next.from && !l.deleted)
-    const before = start && live.find(g => g !== next && !g.deleted && g.doneDay === next.createdDay && g.doneValue === next.from && g.unit === next.unit && g.visionId === next.visionId)
-    if (!before) continue
-    next.stages = [...(before.stages as Raw[]), { from: before.from, start: before.createdDay, target: before.target, due: before.due, value: before.doneValue, day: before.doneDay }]
-    before.deleted = true
-    before.updatedAt = (before.updatedAt as number) + 1
-    moved.set(before.id, next.id)
-    for (const l of old.goalLogs.concat(logs.filter(x => !old.goalLogs.includes(x))))
-      if (l.goalId === before.id && !l.deleted && String(l.day) < String(next.createdDay)) logs.push({ ...l, id: `${next.id}:${l.day}`, goalId: next.id, fed: 0 })
-  }
-  const to = (id: unknown) => { while (moved.has(id)) id = moved.get(id); return id }
-  return {
-    ...old, areas: known ? areas : [...areas, now.get('spirituality') as unknown as Raw], goals, goalLogs: logs, notes: [],
-    habits: old.habits.map(h => ({ ...h, goalId: to(h.goalId) })), tasks: old.tasks.map(t => ({ ...t, goalId: to(t.goalId), frog: null })),
-  }
-}
-
-// ---- Checking a backup file ----
-
 const obj = (v: unknown): v is Raw => typeof v === 'object' && v !== null && !Array.isArray(v)
 const str = (v: unknown) => typeof v === 'string'
 const num = (v: unknown) => Number.isFinite(v)
 const bool = (v: unknown) => typeof v === 'boolean'
-const day = (v: unknown) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && dayKey(toDate(v)) === v
+const realDays = new Set<unknown>()
+const day = (v: unknown) => realDays.has(v) || (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && dayKey(toDate(v)) === v && !!realDays.add(v))
 const orNull = (test: (v: unknown) => boolean) => (v: unknown) => v === null || test(v)
 const list = (v: unknown, test: (x: unknown) => boolean) => Array.isArray(v) && v.every(test)
 const id = orNull(str), maybeDay = orNull(day)
@@ -134,26 +46,20 @@ const VALID: Record<TableName, (r: Raw) => boolean> = {
   notes: n => str(n.text) && bool(n.pinned) && num(n.createdAt) && num(n.editedAt) && orNull(l => obj(l) && ['visions', 'goals', 'habits', 'tasks'].includes(l.table as string) && str(l.id))(n.link),
   goalLogs: l => str(l.goalId) && day(l.day) && num(l.value) && num(l.fed),
 }
-export const VERSION = 5
-const V4 = ['areas', 'habits', 'checkins', 'tasks', 'goals', 'goalLogs', 'visions', 'images', 'profile']
-const HELD: Record<number, readonly string[]> = { 1: ['habits', 'checkins', 'tasks'], 2: ['areas', 'habits', 'checkins', 'tasks'], 3: ['areas', 'habits', 'checkins', 'tasks', 'goals', 'goalLogs'], 4: V4, 5: TABLES }
+/** Is this an entry the app can work with? Anything else could stop a whole page from showing. */
+export const readable = (table: TableName, r: unknown): boolean => base(r) && VALID[table](r)
 
-/** Reads a backup file from any version. Throws if it isn't one, before anything is written. */
+/** The version of the data. The first ones were only for trying things out, and are no longer read. */
+export const VERSION = 5
+/** Reads a backup file. Throws if it isn't one, before anything is written. */
 export function parseBackup(text: string): { tables: Record<TableName, Synced[]>; prefs: unknown } {
   const bad = new Error('This file is not a YAGMI backup. Nothing was changed.')
-  let f: unknown
-  try { f = JSON.parse(text) } catch { throw bad }
-  if (!obj(f) || f.app !== 'yagmi' || !Number.isInteger(f.version) || (f.version as number) < 1) throw bad
-  const version = f.version as number
-  if (version > VERSION) throw new Error('This backup comes from a newer version of YAGMI. Reload the page to update, then try again.')
-  let d = f as RawData
-  if (!HELD[version].every(k => Array.isArray(d[k]) && d[k].every(base))) throw bad
-  try {
-    if (version < 2) d = upgradeV1(d)
-    if (version < 3) d = upgradeV2(d)
-    if (version < 4) d = upgradeV3(d)
-    if (version < 5) d = upgradeV4(d)
-  } catch { throw bad }
-  if (!TABLES.every(k => d[k].every(VALID[k]))) throw bad
-  return { tables: Object.fromEntries(TABLES.map(k => [k, d[k]])) as unknown as Record<TableName, Synced[]>, prefs: f.prefs }
+  let d: unknown
+  try { d = JSON.parse(text) } catch { throw bad }
+  if (!obj(d) || d.app !== 'yagmi' || !Number.isInteger(d.version) || (d.version as number) < 1) throw bad
+  if ((d.version as number) > VERSION) throw new Error('This backup comes from a newer version of YAGMI. Reload the page to update, then try again.')
+  if ((d.version as number) < VERSION) throw new Error('This backup comes from an early test version of YAGMI, which can no longer be read. Nothing was changed.')
+  const f = d
+  if (!TABLES.every(k => Array.isArray(f[k]) && (f[k] as unknown[]).every(r => readable(k, r)))) throw bad
+  return { tables: Object.fromEntries(TABLES.map(k => [k, f[k]])) as unknown as Record<TableName, Synced[]>, prefs: f.prefs }
 }

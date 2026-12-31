@@ -1,0 +1,116 @@
+{
+ "a failed save says so and keeps the words": [
+  "That could not be saved. Your device may be out of space. Try again, or save a backup in Settings.\nClose",
+  "Buy milk",
+  0,
+  1,
+  "Call the bank",
+  0,
+  [
+   "Buy milk",
+   "Call the bank"
+  ]
+ ],
+ "pressing Add twice adds one": [
+  1,
+  0
+ ],
+ "entries that cannot be read are left out, not deleted": [
+  [
+   "today",
+   1,
+   true
+  ],
+  [
+   "goals",
+   1,
+   true
+  ],
+  [
+   "habits",
+   1,
+   true
+  ],
+  [
+   "dashboard",
+   1,
+   true
+  ],
+  [
+   "settings",
+   1,
+   true
+  ],
+  "2 entries could not be read and are left out. Nothing was deleted. See Settings, Your data.",
+  "2 entries could not be read and are left out. Nothing was deleted, and a backup keeps them too.",
+  {
+   "habits": 1,
+   "goals": 1
+  },
+  "Backup loaded: 272 entries added or updated",
+  2
+ ],
+ "a page that fails leaves the menu": [
+  1,
+  "This page could not be shown |  | Something went wrong here. Nothing you entered was deleted. Try again, or save a backup to be sure. |  | Try again | Save a backup"
+ ],
+ "Back asks only when something was typed": [
+  "nothing typed",
+  "#today",
+  0,
+  "typed",
+  "#tasks",
+  "Discard your changes?",
+  1,
+  "A long thing",
+  [
+   "beforeunload"
+  ],
+  1,
+  0,
+  "#today"
+ ],
+ "an open page hears about an update": [
+  0,
+  "A new version of YAGMI is ready. | Reload | Later",
+  [
+   "with a window open",
+   0
+  ],
+  0,
+  1
+ ],
+ "an old page stops writing once a newer version has changed the data": [
+  "A new version of YAGMI is ready. | Reload | Later",
+  "That could not be saved, because this page is not up to date. Copy what you typed, then reload.",
+  "Too late"
+ ],
+ "data from the first test versions: a fresh start": [
+  0,
+  6,
+  [
+   "New one"
+  ],
+  0
+ ],
+ "on a phone, habits and the day come first": [
+  true,
+  true,
+  390
+ ],
+ "five years of data stay fast": [
+  {
+   "tick": true,
+   "tasks": true,
+   "habits": true,
+   "dashboard": true,
+   "calendar": true,
+   "notes": true,
+   "open": true
+  },
+  0,
+  true,
+  true
+ ],
+ "errors": []
+}

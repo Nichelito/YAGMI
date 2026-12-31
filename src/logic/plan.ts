@@ -2,16 +2,25 @@ import { addDays, daysBetween, nameDay, weekOf } from './dates'
 import { active, habitRate, ownOf, ruleOn, standing } from './habits'
 import { GREY, type Area, type Data, type Feed, type Goal, type GoalLog, type Habit, type Look, type Task, type Vision } from './types'
 
+const byId = new WeakMap<readonly { id: string }[], Map<string, unknown>>()
+/** Finds something in a list by its id, however long the list is. */
+export function withId<T extends { id: string }>(list: readonly T[], id: string | null | undefined): T | undefined {
+  if (!id) return undefined
+  let ids = byId.get(list)
+  if (!ids) byId.set(list, (ids = new Map(list.map(x => [x.id, x]))))
+  return ids.get(id) as T | undefined
+}
+
 // ---- Links: vision > goal > project > task, and vision or goal > habit ----
 
 export const visionOf = (data: Data, x: { visionId: string | null; goalId?: string | null; projectId?: string | null }): Vision | null => {
-  if (x.projectId) { const p = data.tasks.find(t => t.id === x.projectId); if (p) return visionOf(data, p) }
-  if (x.goalId) { const g = data.goals.find(y => y.id === x.goalId); return g ? visionOf(data, g) : null }
-  return data.visions.find(v => v.id === x.visionId) ?? null
+  if (x.projectId) { const p = withId(data.tasks, x.projectId); if (p) return visionOf(data, p) }
+  if (x.goalId) { const g = withId(data.goals, x.goalId); return g ? visionOf(data, g) : null }
+  return withId(data.visions, x.visionId) ?? null
 }
 export const goalOf = (data: Data, x: { goalId?: string | null; projectId?: string | null }): Goal | null => {
-  const id = x.projectId ? data.tasks.find(t => t.id === x.projectId)?.goalId : x.goalId
-  return data.goals.find(g => g.id === id) ?? null
+  const id = x.projectId ? withId(data.tasks, x.projectId)?.goalId : x.goalId
+  return withId(data.goals, id) ?? null
 }
 /** The emoji shown where a goal is mentioned. */
 export const goalIcon = (g: Goal) => g.icon || '🎯'
@@ -20,11 +29,11 @@ export interface Seen extends Look { source: string | null; sourceIcon: string }
 type Linked = Look & { visionId: string | null; override: boolean; goalId?: string | null; projectId?: string | null }
 /** What an item is directly linked to, with its colour and area. Null when it stands alone. */
 export function inherited(data: Data, x: Linked): Seen | null {
-  const project = x.projectId && data.tasks.find(t => t.id === x.projectId)
+  const project = withId(data.tasks, x.projectId)
   if (project) return { ...lookOf(data, project), source: project.title, sourceIcon: project.icon }
-  const goal = x.goalId && data.goals.find(g => g.id === x.goalId)
+  const goal = withId(data.goals, x.goalId)
   if (goal) return { ...lookOf(data, goal), source: goal.name, sourceIcon: goalIcon(goal) }
-  const vision = x.visionId && data.visions.find(v => v.id === x.visionId)
+  const vision = withId(data.visions, x.visionId)
   return vision ? { icon: vision.icon, color: vision.color, areaId: vision.areaId, source: vision.name, sourceIcon: vision.icon } : null
 }
 /** How an item looks: always its own emoji, with the colour and area of what it is linked to, or its own when unlocked. */

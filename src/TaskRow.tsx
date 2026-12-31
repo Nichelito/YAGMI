@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { clock, frogOf, GREY, isFrog, lookOf, nameDay, placed, shortDate, type Task } from './logic'
+import { clock, frogOf, GREY, isFrog, lookOf, nameDay, placed, shortDate, withId, type Task } from './logic'
 import { useApp } from './app-context'
 import { paint } from './colors'
 import { usePress } from './press'
@@ -25,7 +25,7 @@ export const Frog = () => <span className="frog-mark" role="img" aria-label="The
 export interface Hide { day?: boolean; project?: boolean; priority?: boolean; look?: boolean }
 /** What there is to know about a task, in a few words. */
 export function useTaskFacts(t: Task, hide: Hide = {}): { late: string; facts: string[] } {
-  const { data, today } = useApp(), p = placed(t, today), project = data.tasks.find(x => x.id === t.projectId)
+  const { data, today } = useApp(), p = placed(t, today), project = withId(data.tasks, t.projectId)
   const late = p.late && !(t.frog && p.day && frogOf(data.tasks, p.day, today)?.id === t.id)
   return {
     late: late ? `Overdue, ${shortDate(t.day!, t.day!.slice(0, 4) !== today.slice(0, 4))}` : '',

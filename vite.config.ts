@@ -2,7 +2,7 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 
-// Relative base: the same build works on GitHub Pages, at a domain root and inside Tauri.
+// Relative base: the same build works on GitHub Pages, at a domain root and inside a desktop app.
 export default defineConfig({
   base: './',
   plugins: [

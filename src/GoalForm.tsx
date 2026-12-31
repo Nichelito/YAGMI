@@ -5,7 +5,7 @@ import { useApp, type Preset } from './app-context'
 import { EmojiPicker } from './EmojiPicker'
 import { LookFields } from './LookFields'
 import { NoteField, useNote } from './NotePop'
-import { DayPicker, linkOptions, Modal, number, Pick, readLink, readNumber } from './ui'
+import { DayPicker, linkOptions, Modal, number, Pick, readLink, readNumber, useSave } from './ui'
 
 const inMonths = (today: string, n: number) => addDays(addMonths(today, n), Number(today.slice(8)) - 1)
 
@@ -18,19 +18,18 @@ export function GoalForm({ goal, preset = {} }: { goal: Goal | null; preset?: Pr
   const put = (c: Partial<typeof f>) => set(old => ({ ...old, ...c })), a = readNumber(f.from), b = readNumber(f.target), fed = goal && data.habits.filter(h => feedsNow(h, goal.id)), later = !!goal?.stages.length
   const visions = linkOptions(data, `v:${f.visionId}`).filter(o => o.group === 'Visions')
   const problem = (f.from && a === null) || (f.target && b === null) ? 'Start and target need to be numbers.' : a !== null && b !== null && a === b ? 'The target needs to differ from where you start.' : f.due <= today && f.due !== goal?.due ? 'Pick a date after today.' : ''
-  const save = async (e: FormEvent) => {
+  const saving = useSave(back)
+  const save = (e: FormEvent) => {
     e.preventDefault()
     if (!f.name.trim() || problem || a === null || b === null) return
     const { note: text, ...rest } = f
-    back()
-    const id = await saveGoal(goal, { ...rest, name: f.name.trim(), unit: f.unit.trim(), from: a, target: b }, data.habits, today)
-    await attachNote({ table: 'goals', id }, text)
+    saving(async () => attachNote({ table: 'goals', id: await saveGoal(goal, { ...rest, name: f.name.trim(), unit: f.unit.trim(), from: a, target: b }, data.habits, today) }, text))
   }
   const remove = () => { void editGoal(goal!.id, { deleted: true }); notify({ text: `Deleted “${goal!.name}”`, undo: () => void editGoal(goal!.id, { deleted: false }) }) }
   return (
     <Modal value={f} name={f.name.trim() || 'this goal'} onClose={back} className="form-window">
       {() => (
-        <form onSubmit={e => void save(e)}>
+        <form onSubmit={save}>
           <h2>{goal ? 'Edit goal' : 'New goal'}</h2>
           <div className="name-row"><EmojiPicker value={f.icon} onPick={icon => put({ icon })} label="Emoji" optional />
             <label className="field">What do you want to reach?<input className="text" autoFocus={!goal} required value={f.name} onChange={e => put({ name: e.target.value })} placeholder="Grow my newsletter" maxLength={100} /></label></div>
@@ -63,7 +62,8 @@ export function FurtherForm({ goal: g }: { goal: Goal }) {
   const { data, today, back, notify } = useApp(), at = goalState(data, g, today), up = g.target >= g.from
   const [f, set] = useState({ target: '', due: inMonths(today, 3) }), n = readNumber(f.target)
   const problem = f.target && n === null ? 'The target needs to be a number.' : n !== null && (up ? n <= at.value : n >= at.value) ? `The target needs to be beyond ${number(at.value)}.` : f.due <= today ? 'Pick a date after today.' : ''
-  const save = (e: FormEvent) => { e.preventDefault(); if (n === null || problem) return; void goFurther(g, { target: n, due: f.due }, at, today); notify({ text: `Next stage: ${number(n)} ${g.unit}`.trim() }); back() }
+  const saving = useSave(back)
+  const save = (e: FormEvent) => { e.preventDefault(); if (n !== null && !problem) saving(async () => { await goFurther(g, { target: n, due: f.due }, at, today); notify({ text: `Next stage: ${number(n)} ${g.unit}`.trim() }) }) }
   return (
     <Modal value={f} name="the next stage" onClose={back} className="form-window">
       {() => (

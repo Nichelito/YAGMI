@@ -1,21 +1,20 @@
-import { useState, type FormEvent } from 'react'
 import { addStep, editTask } from './db'
 import { GREY, lookOf, nameDay, shortDate, type Task } from './logic'
 import { useApp } from './app-context'
 import { paint } from './colors'
 import { Grouped, ListBar, useListed } from './ListBar'
 import { Dots, PriorityMark, TaskRow, useOpenTask } from './TaskRow'
+import { useAddLine } from './ui'
 
 function Project({ project: p }: { project: Task }) {
   const { data, today, toggleTask, edit } = useApp()
-  const [step, setStep] = useState('')
+  const { text: step, setText: setStep, submit } = useAddLine(title => addStep(p, title))
   const press = useOpenTask(p), look = lookOf(data, p), steps = data.tasks.filter(t => t.projectId === p.id).sort((a, b) => Number(!!a.doneDay) - Number(!!b.doneDay) || a.createdAt - b.createdAt)
   const done = steps.filter(t => t.doneDay).length, area = data.areas.find(a => a.id === look.areaId)
   const facts = [
     p.persistent ? (steps.length ? `${steps.length - done} on the list` : 'Empty list') : steps.length ? `${done} of ${steps.length} steps` : 'No steps yet',
     p.doneDay ? `finished on ${shortDate(p.doneDay)}` : p.day ? `due ${nameDay(p.day, today)}` : '', look.source ? `for ${look.source}` : area?.name ?? '',
   ].filter(Boolean)
-  const submit = (e: FormEvent) => { e.preventDefault(); if (step.trim()) { void addStep(p, step.trim()); setStep('') } }
   return (
     <section className="project card" style={paint(look.color)} data-linked={look.color !== GREY} data-done={!!p.doneDay} data-late={!p.doneDay && !!p.day && p.day < today}>
       <div className="card-head"><button className="project-open" {...press}><h2>{p.icon} {p.title || 'Untitled'}<PriorityMark priority={p.priority} /></h2><span className="task-facts">{facts.join(', ')}</span></button><Dots name={p.title || 'Untitled'} onEdit={() => edit('tasks', p.id)} /></div>

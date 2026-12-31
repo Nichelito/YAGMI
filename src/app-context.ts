@@ -2,7 +2,8 @@ import { createContext, useContext } from 'react'
 import type { Checkin, Data, Habit, NoteLink, Point, Task } from './logic'
 import type { Page } from './prefs'
 
-export interface Notice { text: string; undo?: () => void }
+/** `keep` leaves it there until it is closed. */
+export interface Notice { text: string; undo?: () => void; keep?: boolean }
 /** A place on screen to open a panel next to. */
 export interface Spot { left: number; top: number; bottom: number }
 export const spotOf = (el: Element): Spot => { const r = el.getBoundingClientRect(); return { left: r.left, top: r.top, bottom: r.bottom } }
@@ -15,6 +16,8 @@ export interface Preset { day?: string; start?: number; visionId?: string; goalI
 
 export interface App {
   data: Data
+  /** How many entries could not be read, and are left out of `data`. */
+  unreadable: number
   today: string
   /** Momentum for every day since the start. */
   points: Point[]
@@ -34,7 +37,7 @@ export interface App {
   /** Records a habit for a day, with sound and animation. */
   setHabit: (h: Habit, day: string, value: number, from: Element) => void
   toggleTask: (t: Task, from: Element) => void
-  changeTask: (t: Task, change: Partial<Task>) => void
+  changeTask: (t: Task, change: Partial<Task>) => Promise<unknown>
   removeTask: (t: Task) => void
   /** Chooses the one thing of a day, or none. */
   frog: (day: string, id: string | null) => void

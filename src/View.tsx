@@ -1,4 +1,4 @@
-import { Fragment, useState, type FormEvent, type ReactNode } from 'react'
+import { Fragment, useState, type ReactNode } from 'react'
 import { addStep, connectHabit, editVision, moveAll, reopenGoal } from './db'
 import {
   addDays, addsUp, clock, feedsNow, goalIcon, goalOf, goalSeries, goalState, habitRate, longDate, lookOf, MOMENTS, momentum, nameDay, openUnder, ownOf, placed, range, ruleNow, shortDate, standing, streak, total, visionOf,
@@ -11,7 +11,7 @@ import { GoalActions, GoalProgress, useGoal } from './GoalParts'
 import { howOften } from './HabitLine'
 import { ItemNote } from './NotePop'
 import { Frog, PRIORITIES, TaskCheck, TaskRow, useFrog } from './TaskRow'
-import { count, linkOptions, Modal, number, Pick, readLink } from './ui'
+import { count, Finished, linkOptions, Modal, number, Pick, readLink, useAddLine } from './ui'
 import { cover, HELP, useImage } from './Vision'
 
 const percent = (r: number | null) => (r === null ? '–' : `${Math.round(r * 100)}%`)
@@ -67,7 +67,7 @@ function Children({ of, moving: start, closed }: { of: { goalId: string } | { vi
       {moving && n > 0 && <div className="moving"><p>{n === 1 ? 'One open item is' : `${n} open items are`} linked here.</p>{options.length > 0 ? <Pick label="Move all" action none="Move all to…" value={null} options={under.goals.length ? only(options) : options} onPick={move(under, count(n, 'item'))} /> : <p className="hint">There is no other vision or goal to move them to yet.</p>}</div>}
       {section(false)}
       {!closed && <div className="row adds">{vision && add('goals', 'Goal')}{add('projects', 'Project')}{add('tasks', 'Task')}{add('habits', 'Habit')}{n > 0 && options.length > 0 && <button className="quiet move-toggle" aria-pressed={moving} onClick={() => setMoving(!moving)}>{moving ? 'Done moving' : 'Move…'}</button>}</div>}
-      {finished > 0 && <details className="completed"><summary>Completed <span>{finished}</span></summary>{section(true)}</details>}
+      {finished > 0 && <Finished label={<>Completed <span>{finished}</span></>} items={[]}>{() => section(true)}</Finished>}
     </div>
   )
 }
@@ -110,20 +110,19 @@ function HabitView({ habit: h }: { habit: Habit }) {
 }
 
 function TaskView({ task: t }: { task: Task }) {
-  const { data, today, toggleTask } = useApp(), [step, setStep] = useState('')
+  const { data, today, toggleTask } = useApp(), line = useAddLine(title => addStep(t, title))
   const p = placed(t, today), steps = data.tasks.filter(x => x.projectId === t.id).sort((a, b) => Number(!!a.doneDay) - Number(!!b.doneDay) || a.createdAt - b.createdAt), done = steps.filter(x => x.doneDay).length
   const name = (d: string) => { const n = nameDay(d, today); return n[0].toUpperCase() + n.slice(1) }
   const facts = [
     t.doneDay ? `Done on ${shortDate(t.doneDay)}` : t.isProject ? (t.persistent ? 'Persistent list' : t.day && `Due ${nameDay(t.day, today)}`) : !t.day ? 'No day yet' : p.late ? `Overdue since ${nameDay(t.day, today)}` : t.span === 'week' ? `Some time in the week of ${shortDate(p.day!, false)}` : [name(t.day), t.start !== null && `${clock(t.start)} – ${clock(t.start + t.minutes)}`].filter(Boolean).join(', '),
     t.priority && `${PRIORITIES[t.priority]} priority`, `added on ${longDate(new Date(t.createdAt - new Date(t.createdAt).getTimezoneOffset() * 60_000).toISOString().slice(0, 10))}`,
   ].filter(Boolean)
-  const submit = (e: FormEvent) => { e.preventDefault(); if (step.trim()) { void addStep(t, step.trim()); setStep('') } }
   return (
     <>
       <p className="hint" data-late={p.late && !t.doneDay}>{facts.join(' · ')}</p>
       {t.isProject && !t.persistent && steps.length > 0 && <div className="progress-line" role="progressbar" aria-label="Progress" aria-valuemin={0} aria-valuemax={steps.length} aria-valuenow={done}><i style={{ width: `${(done / steps.length) * 100}%` }} /></div>}
       {steps.length > 0 && <ul className="children">{steps.map(x => <li key={x.id}><TaskRow task={x} hide={{ project: true, look: !x.override }} /></li>)}</ul>}
-      {!t.projectId && !t.doneDay && <form className="add-line" onSubmit={submit}><input className="text" aria-label="Add a step" placeholder={t.persistent ? 'Add to the list' : t.isProject ? 'Next step' : 'Add a step, to make it a project'} value={step} maxLength={200} onChange={e => setStep(e.target.value)} /></form>}
+      {!t.projectId && !t.doneDay && <form className="add-line" onSubmit={line.submit}><input className="text" aria-label="Add a step" placeholder={t.persistent ? 'Add to the list' : t.isProject ? 'Next step' : 'Add a step, to make it a project'} value={line.text} maxLength={200} onChange={e => line.setText(e.target.value)} /></form>}
       {t.isProject && !t.persistent && (t.doneDay || (steps.length > 0 && done === steps.length)) && <button className={t.doneDay ? 'quiet' : 'primary'} onClick={e => toggleTask(t, e.currentTarget)}>{t.doneDay ? 'Reopen' : 'Finish project'}</button>}
     </>
   )

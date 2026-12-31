@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import {
-  activity, addDays, anchorFor, areaScores, attention, clock, COLORS, columns, dateSpan, daySummary, DEFAULT_AREAS, fedBy, fireDays, goalState, GREY, habitRate, isSlot, levelFor, longDate, lookOf,
-  momentum, nameDay, newer, ownOf, parseBackup, parseTime, placed, quarterFrom, range, replan, ruleOn, setCalendar, setFeed, standing, streak, tasksOn, toggled, total, trendOf, visionOf, weekNumber, weekOf, withRule,
+  activity, addDays, anchorFor, areaScores, attention, clock, columns, dateSpan, daySummary, DEFAULT_AREAS, fedBy, fireDays, goalState, GREY, habitRate, isSlot, levelFor, longDate, lookOf,
+  momentum, nameDay, newer, ownOf, parseBackup, parseTime, readable, placed, quarterFrom, range, replan, ruleOn, setCalendar, setFeed, standing, streak, tasksOn, toggled, total, trendOf, visionOf, weekNumber, weekOf, withRule,
   chooseFrog, feedsNow, isFrog, groupChange, unlinked, relinked, conditions, frogDone, frogOf, goalSeries, grouped, matches, nextStage, openUnder, PLAIN, READY, readQuery, sorted, valuesOf,
   type Checkin, type Condition, type Data, type Every, type Goal, type GoalLog, type Habit, type Level, type Measure, type Rule, type Task, type Vision,
 } from '.'
@@ -423,44 +423,16 @@ describe('backup', () => {
   const file = (version: number, d: object) => JSON.stringify({ app: 'yagmi', version, ...d })
   const full = () => ({ areas: DEFAULT_AREAS, visions: [vision()], habits: [habit()], checkins: [tick(D(1))], tasks: [task()], goals: [goal()], goalLogs: [log(D(2), 5)], images: [{ id: 'i', data: 'data:image/png;base64,AAAA', ...stamp }], profile: [] as object[], notes: [{ id: 'n', text: 'Hi\nthere', pinned: true, createdAt: 1, editedAt: 2, link: { table: 'habits', id: 'h' }, ...stamp }] })
   it('reads its own format', () => expect(parseBackup(file(5, full())).tables).toEqual(full()))
-  it('reads backups from the first version', () => {
-    const { tables: b } = parseBackup(file(1, {
-      habits: [{ id: 'h', name: 'Read', color: 0, days: [1, 2], createdDay: D(1), dreamId: null, updatedAt: 1, deleted: false }],
-      checkins: [{ id: `h:${D(1)}`, habitId: 'h', day: D(1), updatedAt: 1, deleted: false }], tasks: [],
-    }))
-    expect(b.habits).toEqual([habit({ icon: '', color: COLORS[0], rules: [rule({ kind: 'day', days: [1, 2] })] })])
-    expect(b.checkins).toEqual([tick(D(1))])
-  })
-  it('turns dreams into visions and keeps momentum exactly as it was', () => {
-    const old = { id: 'h', name: 'Read', icon: '', color: 1, areaId: 'health', order: 0, createdDay: D(1), schedule: { kind: 'days', days: ALL }, measure: { unit: 'sets', target: 12, levels: { min: 6, bonus: 15 } }, updatedAt: 1, deleted: false }
-    const g = (id: string, dream: string, areaId: string | null) => ({ id, name: id, areaId, unit: '€', from: 0, target: 10, createdDay: D(1), due: D(30), dream, updatedAt: 3, deleted: false })
-    const { tables: b } = parseBackup(file(3, {
-      areas: DEFAULT_AREAS, habits: [old], checkins: tenDays, goals: [g('a', 'Freedom', 'work'), g('b', 'freedom ', 'work'), g('c', 'Sea', 'fun'), g('d', '', null)], goalLogs: [{ id: 'l', goalId: 'a', day: D(2), value: 4, updatedAt: 1, deleted: false }],
-      tasks: [{ id: 't', title: 'x', createdAt: 1, areaId: 'fun', priority: 0, day: null, span: 'day', start: null, minutes: 60, doneDay: null, isProject: false, projectId: null, goalId: 'a', updatedAt: 1, deleted: false }],
-    }))
-    const d = data({ visions: b.visions as Vision[], goals: b.goals as Goal[] }), h = b.habits[0] as Habit
-    expect(d.visions.map(v => [v.name, v.areaId])).toEqual([['Freedom', 'work'], ['Sea', 'fun']])
-    expect(d.goals.map(x => visionOf(d, x)?.name)).toEqual(['Freedom', 'Freedom', 'Sea', undefined])
-    expect(lookOf(d, b.tasks[0] as Task)).toMatchObject({ areaId: 'fun', color: COLORS[0] })
-    expect([h.rules[0].must, h.rules[0].measure?.per]).toEqual([true, 'time'])
-    expect(last([h], tenDays, D(12))).toBeCloseTo(last([habit()], tenDays, D(12)))
-  })
-  it('merges goals that were continued, and renews areas that were never edited', () => {
-    const { stages: _, ...g1 } = goal({ id: 'a', doneDay: D(9), doneValue: 1000 }), { stages: __, ...g2 } = goal({ id: 'b', from: 1000, target: 2000, createdDay: D(9) }), { stages: ___, ...other } = goal({ id: 'c', from: 1000, createdDay: D(9) })
-    const { frog: ____, ...t } = task({ goalId: 'a', doneDay: D(3) }), { notes: _n, ...f } = full()
-    const { tables: b } = parseBackup(file(4, {
-      ...f, goals: [g1, g2, other], goalLogs: [{ ...log(D(5), 600), id: `a:${D(5)}`, goalId: 'a' }, { ...log(D(9), 1000), id: `b:${D(9)}`, goalId: 'b' }], tasks: [t],
-      areas: [{ id: 'health', name: 'Health', icon: '💪', order: 0, updatedAt: 0, deleted: false }, { id: 'work', name: 'My job', icon: '💼', order: 2, updatedAt: 5, deleted: false }, { id: 'mine', name: 'Family', icon: '👪', order: 5, updatedAt: 5, deleted: false }],
-    }))
-    const goals = (b.goals as Goal[]).filter(g => !g.deleted)
-    expect(goals.map(g => [g.id, g.stages.map(s => [s.target, s.day])])).toEqual([['b', [[1000, D(9)]]], ['c', []]])
-    expect((b.tasks[0] as Task).goalId).toBe('b')
-    expect(goalSeries(data({ goals, goalLogs: b.goalLogs as GoalLog[] }), goals[0], D(10)).map(p => p.value)).toEqual([0, 600, 1000, 1000])
-    expect((b.areas as unknown as { name: string; icon: string }[]).map(a => `${a.icon} ${a.name}`)).toEqual(['🧬 Health', '💼 My job', '👪 Family', '👁️ Spirituality'])
+  it('says so when a backup is too old to be read', () => expect(() => parseBackup(file(4, full()))).toThrow('early test version'))
+  it('tells entries it can work with from broken ones', () => {
+    const f = full()
+    expect((['areas', 'visions', 'habits', 'checkins', 'tasks', 'goals', 'goalLogs', 'images', 'notes'] as const).map(t => readable(t, f[t][0]))).toEqual(Array(9).fill(true))
+    const { stages: _, ...goalBefore } = goal()
+    expect([readable('goals', goalBefore), readable('habits', { ...habit(), rules: [] }), readable('tasks', null), readable('tasks', { ...task(), day: '2026-02-30' })]).toEqual([false, false, false, false])
   })
   it('refuses anything else, without half reading it', () => {
     const f = full()
-    for (const t of ['nope', '{}', 'null', file(1, { habits: [{}], checkins: [], tasks: [] }), file(5, { ...f, goals: [{ id: 'g', ...stamp }] }), file(5, { ...f, visions: [vision({ color: 'red;background:url(x)' })] }), file(5, { ...f, images: [{ id: 'i', data: 'https://example.com/x.png', ...stamp }] })])
+    for (const t of ['nope', '{}', 'null', file(5, { habits: [{}], checkins: [], tasks: [] }), file(5, { ...f, goals: [{ id: 'g', ...stamp }] }), file(5, { ...f, visions: [vision({ color: 'red;background:url(x)' })] }), file(5, { ...f, images: [{ id: 'i', data: 'https://example.com/x.png', ...stamp }] })])
       expect(() => parseBackup(t)).toThrow('not a YAGMI backup')
     expect(() => parseBackup(file(9, {}))).toThrow('newer version')
   })

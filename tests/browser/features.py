@@ -1,37 +1,35 @@
-"""Starts with an earlier published version, fills it, updates to the current build, then walks through the app.
-Prints what it finds next to every step, for a person or an AI to read. A line that starts with !! is a step that failed."""
-import os, json, subprocess, time, datetime, traceback
+"""Starts with the version before, fills it, updates to the current build, then uses the whole app like a person would."""
+import json, os
 from playwright.sync_api import sync_playwright
-from common import CHROME, DIST, OLD, OUT as out, sample
-SAMPLE = sample(); WWW = os.path.join(out, 'www')
+from common import ALL, CHROME, D, DIST, OLD, OUT as out, SAMPLE, T, Steps, context, pause, serve
+WWW = os.path.join(out, 'www')
 def link(t):
     if os.path.islink(WWW): os.unlink(WWW)
     os.symlink(t,WWW)
-link(os.path.abspath(OLD)); srv=subprocess.Popen(['python3','-m','http.server','4306','--directory',WWW],stdout=-3,stderr=-3); time.sleep(1)
-U='http://localhost:4306/'; T=datetime.date.today(); D=lambda n:str(T+datetime.timedelta(n))
-ALL="""(t)=>new Promise(r=>{const q=indexedDB.open('yagmi');q.onsuccess=()=>{const a=q.result.transaction(t).objectStore(t).getAll();a.onsuccess=()=>{q.result.close();r(a.result)}}})"""
-try:
-  with sync_playwright() as p:
-    b=p.chromium.launch(executable_path=CHROME); c=b.new_context(viewport={'width':1360,'height':1500}); g=c.new_page(); errs=[]
-    g.set_default_timeout(4000); g.on('pageerror',lambda e:errs.append(str(e))); g.on('console',lambda m:m.type=='error' and errs.append(m.text)); W=g.wait_for_timeout
+link(os.path.abspath(OLD)); U=serve(WWW,4306); S=Steps('features')
+with sync_playwright() as p:
+    b=p.chromium.launch(executable_path=CHROME); c=context(b,viewport={'width':1360,'height':1500}); g=c.new_page(); errs=[]
+    g.set_default_timeout(4000); g.on('pageerror',lambda e:errs.append(str(e))); g.on('console',lambda m:m.type=='error' and errs.append(m.text)); W=pause(g)
     shot=lambda n,**k:g.screenshot(path=f'{out}/{n}.png',**k)
     tab=lambda t:g.evaluate(ALL,t); rec=lambda t,k,v:next((x for x in tab(t) if x[k]==v and not x['deleted']),None)
     go=lambda x:(g.goto(U+'#'+x),W(500))
     def step(name,f):
-        try: print(name,'->',f())
-        except Exception as e: print('!!',name,str(e).split('\n')[0][:220],'line',traceback.extract_tb(e.__traceback__)[1].lineno); shot('fail-'+name.replace(' ','-')[:30]); [ (g.keyboard.press('Escape'),W(150)) for _ in range(3)]; g.reload(); W(700)
+        if S.run(name,f): return
+        shot('fail-'+name.replace(' ','-')[:30]); [ (g.keyboard.press('Escape'),W(150)) for _ in range(3)]; g.reload(); W(700)
     def drag(A,B,hold=False):
         g.mouse.move(*A); g.mouse.down(); g.mouse.move(A[0]+9,A[1]+3,steps=3); g.mouse.move(*B,steps=12); W(250); 
         if not hold: g.mouse.up(); W(450)
     mid=lambda l,dx=None,dy=None:(lambda r:(r['x']+(dx if dx is not None else r['width']/2),r['y']+(dy if dy is not None else r['height']/2)))(l.bounding_box())
+    # fill the version before, then update it
     g.goto(U); W(1200); g.click('text="Later"'); g.goto(U+'#settings'); W(500); g.set_input_files('.file input',SAMPLE); W(800)
-    go('goals'); g.fill('[aria-label="Update Grow my newsletter"]','1000'); g.click('text="Update"'); W(500); g.click('text="Go further"'); W(300); g.fill('dialog[open] .level-fields .field:has-text("Target") input','2000'); g.click('dialog[open] .primary'); W(600)
-    print('old goals',[ (x['name'],x['from'],x['target'],x['doneDay']) for x in tab('goals')])
-    go('habits'); g.click('text="By area"'); W(200); go('today'); before=g.inner_text('.momentum-score strong')
-    link(os.path.abspath(DIST)); g.goto(U); W(2500); g.goto(U); W(1500)
+    go('goals'); g.fill('[aria-label="Update Grow my newsletter"]','1000'); g.click('text="Update"'); W(500); g.click('text="Go further"'); W(300); g.fill('dialog[open] .field input','2000'); g.click('dialog[open] .primary'); W(600)
+    go('habits'); g.click('[aria-label="Group by"]'); W(200); g.click('.list:popover-open button:has-text("Area")'); W(200); go('today')
+    KEPT=['areas','habits','checkins','tasks','goals','goalLogs','visions','notes']; sees=lambda:[g.inner_text('.momentum-score strong'),g.locator('.line-name').all_inner_texts(),g.locator('.line-group h3').all_inner_texts(),g.locator('.task-title').all_inner_texts()]
+    before={t:tab(t) for t in KEPT}; saw=sees(); link(DIST); g.goto(U); W(2500); g.goto(U); W(1500)
+    S.check('an update keeps every entry',[t for t in KEPT if tab(t)!=before[t]]); S.check('and shows the same day',sees()==saw); S.check('momentum and groups',saw)
     G=[x for x in tab('goals') if not x['deleted']]
-    print('UPGRADE momentum',before,'->',g.inner_text('.momentum-score strong'),'| goals',[(x['name'],x['target'],len(x['stages'])) for x in G],'| safety',[x['id'] for x in tab('safety')],'| web goal moved',rec('tasks','id','web')['goalId']==G[0]['id'],'| groups',g.locator('.line-group h3').all_inner_texts())
-    print('  areas',[a['icon']+a['name'] for a in sorted(tab('areas'),key=lambda a:a['order'])])
+    S.check('goal and its stages',[(x['name'],x['target'],len(x['stages'])) for x in G])
+    S.check('areas',[a['icon']+a['name'] for a in sorted(tab('areas'),key=lambda a:a['order'])])
     shot('today',full_page=True)
     L0=g.locator('.task-list >> nth=0'); L1=g.locator('.task-list >> nth=1')
     # frog
@@ -48,7 +46,7 @@ try:
     def f(): L0.locator('.frog button').click(); W(250); shot('frog-list'); r=g.locator('.frog-pop button').all_inner_texts(); g.click('.frog-pop button:has-text("Renew passport")'); W(400); return r,L0.locator('.task-title').all_inner_texts(),L0.locator('.overdue').count()
     step('click frog, choose',f)
     def f():
-        L0.locator('li:has-text("Renew passport") .check').click(); W(700); n=g.locator('.float').count(); shot('frog-rain'); W(2600); return n,L0.locator('.frog-ask').inner_text(),g.locator('.float').count(),L0.locator('.task-title').all_inner_texts()
+        L0.locator('li:has-text("Renew passport") .check').click(); W(700); n=g.locator('.float').count(); shot('frog-rain'); W(4000); return n>30,L0.locator('.frog-ask').inner_text(),g.locator('.float').count(),L0.locator('.task-title').all_inner_texts()
     step('finish frog',f)
     def f(): L1.locator('.frog button').click(); W(200); g.fill('.frog-pop input','Write chapter one'); g.keyboard.press('Enter'); W(500); return L1.locator('.task-title').all_inner_texts(),L1.locator('.frog-ask').count()
     step('type a frog for tomorrow',f)
@@ -95,10 +93,10 @@ try:
     def f():
         g.click('.task-heads >> text="Priority"'); W(200); r=[g.locator('.task-heads').inner_text().replace('\n',' | '),g.inner_text('[aria-label="Sort by"]')]; g.click('[aria-label="Filter"]'); W(200); g.click('text="+ Add a rule"'); W(150)
         g.click('.rule [aria-label="Field"]'); W(150); g.click('.list:popover-open button:has-text("Priority")'); W(150); g.click('.rule [aria-label="Priority"]'); W(150); g.click('.list:popover-open button:has-text("High")'); g.click('.list:popover-open button:has-text("Medium")'); W(150); g.keyboard.press('Escape'); W(150)
-        g.click('text="+ or where"'); W(150); g.locator('.rule').nth(1).locator('.pick >> nth=1').click(); W(150); g.click('.list:popover-open button:has-text("No date")'); W(150); g.keyboard.press('Escape'); W(150); shot('filter'); g.keyboard.press('Escape'); W(200); r.append(g.locator('.task-line .task-title').all_inner_texts()); return r
+        g.click('text="+ or where"'); W(150); g.locator('.rule').nth(1).locator('.pick >> nth=1').click(); W(150); g.click('.list:popover-open button:has-text("No date")'); W(150); g.keyboard.press('Escape'); W(150); shot('filter'); g.keyboard.press('Escape'); W(200); r.append(g.locator('.list-group-box .task-line .task-title').all_inner_texts()); return r
     step('sort and filter',f)
     def f():
-        g.click('[aria-label="Save as a view"]'); W(200); g.fill('.name-form input','Important'); g.keyboard.press('Enter'); W(300); r=[g.inner_text('.view-pick')]; g.click('.view-pick'); W(200); shot('views'); r.append(g.locator('.view-row').all_inner_texts()); g.click('.view-row button:text-is("All")'); W(300); r+=[g.locator('.task-line .task-title').count()]; g.click('.view-pick'); W(150); g.click('[aria-label="Delete Not linked to a goal"]'); W(300); r.append(g.inner_text('.notice')); return r
+        g.click('[aria-label="Save as a view"]'); W(200); g.fill('.name-form input','Important'); g.keyboard.press('Enter'); W(300); r=[g.inner_text('.view-pick')]; g.click('.view-pick'); W(200); shot('views'); r.append(g.locator('.view-row').all_inner_texts()); g.click('.view-row button:text-is("All")'); W(300); r+=[g.locator('.list-group-box .task-line .task-title').count()]; g.click('.view-pick'); W(150); g.click('[aria-label="Delete Not linked to a goal"]'); W(300); r.append(g.inner_text('.notice')); return r
     step('views',f)
     def f():
         g.click('[aria-label="Group by"]'); W(150); g.click('.list:popover-open button:has-text("Priority")'); W(300); A=mid(g.locator('.task-line:has-text("Buy a birthday gift")'),200); H=g.locator('.list-group-box:has-text("High")'); drag(A,mid(H,300,20),True); shot('group-drag'); g.mouse.up(); W(400); return rec('tasks','id','in')['priority']
@@ -109,9 +107,9 @@ try:
     # projects
     go('projects')
     def f():
-        g.click('text="Add project"'); W(300); g.fill('dialog[open] .name-row input','Plan the move'); g.fill('[aria-label="Step 1"]','Find boxes'); g.keyboard.press('Enter'); g.keyboard.type('Call movers'); shot('new-project',full_page=True); g.click('dialog[open] .primary'); W(600); x=rec('tasks','title','Plan the move'); return x['isProject'],[t['title'] for t in tab('tasks') if t['projectId']==x['id']]
+        g.click('text="Add project"'); W(300); g.fill('dialog[open] .name-row input','Plan the move'); g.fill('[aria-label="Step 1"]','Find boxes'); g.keyboard.press('Enter'); g.keyboard.type('Call movers'); shot('new-project',full_page=True); g.click('dialog[open] .primary'); W(600); x=rec('tasks','title','Plan the move'); return x['isProject'],sorted(t['title'] for t in tab('tasks') if t['projectId']==x['id'])
     step('new project',f); shot('projects',full_page=True)
-    def f(): g.click('.project:has-text("Plan the move") .edit'); W(300); g.fill('[aria-label="Step 1"]','Buy boxes'); g.click('[aria-label="Remove step 2"]'); g.click('dialog[open] .choice >> text="Persistent list"'); g.click('dialog[open] .primary'); W(600); x=rec('tasks','title','Plan the move'); return x['persistent'],[(t['title'],t['deleted']) for t in tab('tasks') if t['projectId']==x['id']]
+    def f(): g.click('.project:has-text("Plan the move") .edit'); W(300); g.fill('[aria-label="Step 1"]','Buy boxes'); g.click('[aria-label="Remove step 2"]'); g.click('dialog[open] .choice >> text="Persistent list"'); g.click('dialog[open] .primary'); W(600); x=rec('tasks','title','Plan the move'); return x['persistent'],sorted((t['title'],t['deleted']) for t in tab('tasks') if t['projectId']==x['id'])
     step('edit project steps',f)
     # habits
     go('habits'); shot('habits',full_page=True)
@@ -122,7 +120,7 @@ try:
         g.click('.habit-name:has-text("Read")'); W(400); r=[g.inner_text('.view-title')]; shot('view-habit',full_page=True); g.click('dialog[open] >> text="Edit"'); W(300); g.click('text="Cancel"'); W(300); r.append(g.locator('.view-title').count()); g.click('text="Close"'); W(200); return r
     step('habit view and back from edit',f)
     def f():
-        ord=lambda:g.locator('.habit-row .line-name').all_inner_texts(); a=ord(); drag(mid(g.locator('.habit-row:has-text("Workout")'),120),mid(g.locator('.line-group:has-text("Learning") .habit-row'),120)); h=rec('habits','id','gym'); return a,ord(),h['areaId']
+        ord=lambda:g.locator('.habit-row .line-name').all_inner_texts(); a=ord(); drag(mid(g.locator('.habit-row:has-text("Workout")'),120),mid(g.locator('.line-group:has-text("Learning") .habit-row').last,120),True); g.mouse.move(*mid(g.locator('ul .habit-row:has-text("Read")').first,120),steps=6); W(250); g.mouse.up(); W(450); h=rec('habits','id','gym'); return a,ord(),h['areaId']
     step('drag habit to an area',f)
     # calendar
     go('calendar')
@@ -160,15 +158,15 @@ try:
     go('dashboard'); shot('dashboard',full_page=True); go('vision'); shot('vision',full_page=True)
     def f():
         with g.expect_download() as d: go('settings'); g.click('text="Save a backup"')
-        d.value.save_as(out+'/backup.json'); j=json.load(open(out+'/backup.json')); c2=b.new_context(viewport={'width':390,'height':844},has_touch=True,is_mobile=True); m=c2.new_page(); m.on('pageerror',lambda e:errs.append('phone '+str(e))); m.goto(U); m.wait_for_timeout(900); m.click('text="Later"'); m.goto(U+'#settings'); m.wait_for_timeout(400); m.set_input_files('.file input',out+'/backup.json'); m.wait_for_timeout(1200); r=[j['version'],m.inner_text('.notice'),len(json.dumps([sorted((x['id'] for x in m.evaluate(ALL,'tasks'))),sorted(x['id'] for x in tab('tasks'))]))>0 and len(m.evaluate(ALL,'tasks'))==len(tab('tasks'))]
+        d.value.save_as(out+'/backup.json'); j=json.load(open(out+'/backup.json')); c2=context(b,viewport={'width':390,'height':844},has_touch=True,is_mobile=True); m=c2.new_page(); MW=pause(m); m.on('pageerror',lambda e:errs.append('phone '+str(e))); m.goto(U); MW(900); m.click('text="Later"'); m.goto(U+'#settings'); MW(400); m.set_input_files('.file input',out+'/backup.json'); MW(1200); r=[j['version'],m.inner_text('.notice'),len(json.dumps([sorted((x['id'] for x in m.evaluate(ALL,'tasks'))),sorted(x['id'] for x in tab('tasks'))]))>0 and len(m.evaluate(ALL,'tasks'))==len(tab('tasks'))]
         wide=[]
         for pg in ['today','dashboard','projects','tasks','calendar','vision','goals','habits','notes','settings']:
-            m.goto(U+'#'+pg); m.wait_for_timeout(450); m.screenshot(path=f'{out}/m-{pg}.png'); w=m.evaluate('document.documentElement.scrollWidth'); wide+= [(pg,w)] if w>390 else []
-        m.goto(U+'#today'); m.wait_for_timeout(400); cdp=c2.new_cdp_session(m); l=m.locator('.task-open:has-text("Dentist")'); l.scroll_into_view_if_needed(); bx=l.bounding_box(); P=[{'x':bx['x']+60,'y':bx['y']+15}]
-        cdp.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':P}); m.wait_for_timeout(650); cdp.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]}); m.wait_for_timeout(500); r.append(('hold edits',m.locator('dialog[open] h2').inner_text())); m.screenshot(path=f'{out}/m-edit.png'); m.click('text="Cancel"'); m.wait_for_timeout(300); l.tap(); m.wait_for_timeout(400); r.append(('tap views',m.locator('.view-title').count(),m.locator('dialog[open]').count())); m.screenshot(path=f'{out}/m-view.png'); m.click('text="Close"'); m.wait_for_timeout(200)
-        m.locator('.frog button >> nth=0').tap(); m.wait_for_timeout(300); r.append(('tap frog',m.locator('.frog-pop').count())); m.keyboard.press('Escape'); m.goto(U+'#habits'); m.wait_for_timeout(500); x=m.locator('.habit-row:has-text("Read") .cell').nth(4); x.scroll_into_view_if_needed(); bx=x.bounding_box(); P=[{'x':bx['x']+15,'y':bx['y']+15}]; cdp.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':P}); m.wait_for_timeout(650); cdp.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]}); m.wait_for_timeout(400); r.append(('hold a day',m.locator('.amount-pop').count())); r.append(('too wide',wide)); return r
+            m.goto(U+'#'+pg); MW(450); m.screenshot(path=f'{out}/m-{pg}.png'); w=m.evaluate('document.documentElement.scrollWidth'); wide+= [(pg,w)] if w>390 else []
+        m.goto(U+'#today'); MW(400); cdp=c2.new_cdp_session(m); l=m.locator('.task-open:has-text("Dentist")'); l.scroll_into_view_if_needed(); bx=l.bounding_box(); P=[{'x':bx['x']+60,'y':bx['y']+15}]
+        cdp.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':P}); MW(650); cdp.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]}); MW(500); r.append(('hold edits',m.locator('dialog[open] h2').inner_text())); m.screenshot(path=f'{out}/m-edit.png'); m.click('text="Cancel"'); MW(300); l.tap(); MW(400); r.append(('tap views',m.locator('.view-title').count(),m.locator('dialog[open]').count())); m.screenshot(path=f'{out}/m-view.png'); m.click('text="Close"'); MW(200)
+        m.locator('.frog button >> nth=0').tap(); MW(300); r.append(('tap frog',m.locator('.frog-pop').count())); m.keyboard.press('Escape'); m.goto(U+'#habits'); MW(500); x=m.locator('.habit-row:has-text("Read") .cell').nth(4); x.scroll_into_view_if_needed(); bx=x.bounding_box(); P=[{'x':bx['x']+15,'y':bx['y']+15}]; cdp.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':P}); MW(650); cdp.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]}); MW(400); r.append(('hold a day',m.locator('.amount-pop').count())); r.append(('too wide',wide)); return r
     step('backup to a phone',f)
     g.evaluate("(()=>{const p=JSON.parse(localStorage['yagmi-prefs']);p.theme='light';localStorage['yagmi-prefs']=JSON.stringify(p)})()"); g.goto(U); g.reload(); W(900); shot('light-today',full_page=True); go('notes'); shot('light-notes'); go('tasks'); shot('light-tasks',full_page=True); go('goals'); g.click('.goal .project-open'); W(400); shot('light-goal',full_page=True)
-    c.set_offline(True); g.goto(U+'#today'); g.reload(); W(900); print('offline',g.locator('.line').count())
-    print('ERRORS',errs)
-finally: srv.kill()
+    c.set_offline(True); g.goto(U+'#today'); g.reload(); W(900); S.check('works offline',g.locator('.line').count())
+    S.check('errors',errs)
+S.done()

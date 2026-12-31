@@ -1,0 +1,26 @@
+{
+ "how often": [
+  "2 times a month",
+  "Every 3 days"
+ ],
+ "today shows": [
+  "Pay rent",
+  "Water plants"
+ ],
+ "water plants, today and the next days": [
+  true,
+  false,
+  false,
+  true
+ ],
+ "blocked picture": "That site does not let other pages download its pictures. Right-click the picture there, c",
+ "allowed picture": 1,
+ "pasted picture": 1,
+ "hold opens the amount": 1,
+ "typed amount": [
+  "Read, Dec 29 2026: started, 12 pages",
+  "Read, Dec 29 2026: started, 25 pages"
+ ],
+ "tap": "Read, Dec 29 2026: Target, 30 pages",
+ "errors": []
+}

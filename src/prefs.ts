@@ -49,29 +49,25 @@ const DEFAULTS: Prefs = {
 const KEY = 'yagmi-prefs'
 type Loose = Record<string, unknown>
 const loose = (v: unknown): Loose => (typeof v === 'object' && v ? (v as Loose) : {})
-/** Reads a menu, or turns one from an earlier version into groups. Every page ends up in it exactly once. */
+/** Reads a menu. Every page ends up in it exactly once, new ones too. */
 export function readMenu(raw: unknown): Menu {
   const m = loose(raw), names = loose(m.names), hidden = Array.isArray(m.hidden) ? (m.hidden as unknown[]) : [], seen = new Set<unknown>(['settings'])
   const pages = (v: unknown) => (Array.isArray(v) ? v : []).filter((p): p is Page => PAGES.includes(p) && !seen.has(p) && !!seen.add(p))
-  let list: unknown[] = Array.isArray(m.items) ? m.items : []
-  if (Array.isArray(m.top)) list = m.top.map(x => (x === 'activity' || x === 'structure' ? { id: x, name: String(names[x] ?? '').trim() || (x === 'activity' ? 'Activity' : 'Structure'), pages: hidden.includes(x) ? [] : m[x] } : x))
+  const list: unknown[] = Array.isArray(m.items) ? m.items : []
   if (!list.length) return MENU
   const items: Menu['items'] = list.flatMap((x): Menu['items'] => (typeof x === 'string' ? pages([x]) : loose(x).id ? [{ id: String(loose(x).id), name: String(loose(x).name ?? ''), pages: pages(loose(x).pages) }] : []))
-  // Pages that are new, or whose group was hidden, come last.
+  // Pages that are new come last.
   const missing: Page[] = PAGES.filter(p => !seen.has(p)), tools = missing.filter(p => p === 'notes'), rest = missing.filter(p => p !== 'notes'), home = items.find((x): x is MenuGroup => typeof x !== 'string' && x.id === 'tools')
   if (home) home.pages.push(...tools)
   else if (tools.length) items.push({ id: 'tools', name: 'Tools', pages: tools })
-  return { items: [...items, ...rest], names: Object.fromEntries(PAGES.flatMap(p => (typeof names[p] === 'string' ? [[p, names[p]]] : []))), hidden: PAGES.filter(p => p !== 'today' && (hidden.includes(p) || (Array.isArray(m.top) && (rest as Page[]).includes(p)))) }
+  return { items: [...items, ...rest], names: Object.fromEntries(PAGES.flatMap(p => (typeof names[p] === 'string' ? [[p, names[p]]] : []))), hidden: PAGES.filter(p => p !== 'today' && (hidden.includes(p))) }
 }
-/** What each list shows. Earlier versions only knew one way to group habits and one to sort tasks. */
+/** What each list shows. */
 function readLists(r: Loose): Prefs['lists'] {
-  const lists = loose(r.lists), before = loose(r.taskList).sort
+  const lists = loose(r.lists)
   const one = (kind: ListKind): ListPrefs => {
     const l = loose(lists[kind])
-    let plain = PLAIN[kind]
-    if (kind === 'habits' && (r.group === 'manual' || r.group === 'area')) plain = { ...plain, group: r.group === 'area' ? 'area' : null }
-    if (kind === 'tasks' && (before === 'priority' || before === 'newest' || before === 'name')) plain = { where: [], group: null, sort: before === 'priority' ? [{ field: 'priority', down: false }, { field: 'due', down: false }] : [{ field: before === 'name' ? 'name' : 'created', down: before === 'newest' }] }
-    const all = l.all ? { ...readQuery(kind, l.all), where: [] } : plain
+    const all = l.all ? { ...readQuery(kind, l.all), where: [] } : PLAIN[kind]
     const views = Array.isArray(l.views) ? l.views.filter(v => loose(v).id).map(v => ({ ...readQuery(kind, v), id: String(v.id), name: String(v.name ?? '') || 'View' })) : READY[kind]
     return { all, views, query: l.query ? readQuery(kind, l.query) : all, view: views.some(v => v.id === l.view) ? String(l.view) : null }
   }
@@ -95,11 +91,7 @@ function clean(raw: unknown): Prefs {
 }
 function read(): Prefs {
   try {
-    const saved = localStorage.getItem(KEY)
-    if (saved) return clean(JSON.parse(saved))
-    // Choices made in earlier versions, which had a key each.
-    const old = (k: string) => localStorage.getItem(`yagmi-${k}`)
-    return clean({ ...(old('sound') && { sound: old('sound') !== 'off' }), ...(old('motion') && { motion: old('motion') !== 'off' }), ...(old('bar') && { bar: old('bar') }), ...(old('plan') && { view: old('plan') }) })
+    return clean(JSON.parse(localStorage.getItem(KEY) ?? 'null'))
   } catch { return clean(null) }
 }
 

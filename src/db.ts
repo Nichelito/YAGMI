@@ -1,13 +1,9 @@
-import Dexie, { type Table, type Transaction } from 'dexie'
+import Dexie, { liveQuery, type Table } from 'dexie'
 import {
-  anchorFor, checkMeasure, COLORS, DEFAULT_AREAS, firstWeekday, levelFor, newer, nextStage, openUnder, parseBackup, relinked, replan, ruleNow, ruleOn, setFeed, TABLES, unlinked, upgradeV1, upgradeV2, upgradeV3, upgradeV4, VERSION, withRule,
-  type Area, type Checkin, type Data, type Goal, type GoalLog, type Habit, type Image, type Link, type Look, type Moment, type Note, type NoteLink, type Profile, type RawData, type Rule, type Synced, type TableName, type Task, type Vision,
+  anchorFor, checkMeasure, COLORS, DEFAULT_AREAS, firstWeekday, levelFor, newer, nextStage, openUnder, parseBackup, readable, relinked, replan, ruleNow, ruleOn, setFeed, TABLES, unlinked, VERSION, withRule,
+  type Area, type Checkin, type Data, type Goal, type GoalLog, type Habit, type Image, type Link, type Look, type Moment, type Note, type NoteLink, type Profile, type Rule, type Synced, type TableName, type Task, type Vision,
 } from './logic'
 import { adoptPrefs, getPrefs } from './prefs'
-
-const readRaw = async (tx: Transaction, tables: string[]): Promise<RawData> => Object.fromEntries(await Promise.all(tables.map(async t => [t, await tx.table(t).toArray()] as const)))
-const writeRaw = async (tx: Transaction, data: RawData) => { for (const [name, rows] of Object.entries(data)) await tx.table(name).bulkPut(rows) }
-const V2 = ['areas', 'habits', 'checkins', 'tasks'], V3 = [...V2, 'goals', 'goalLogs'], V4 = [...V3, 'visions', 'images', 'profile']
 
 // Deleted records stay as markers (deleted: true) so that a future sync can pass deletions on.
 class Store extends Dexie {
@@ -21,49 +17,85 @@ class Store extends Dexie {
   images!: Table<Image, string>
   profile!: Table<Profile, string>
   notes!: Table<Note, string>
-  /** A backup made by the app itself just before it changed the data to a new version. */
-  safety!: Table<{ id: string; day: string; text: string }, string>
   constructor() {
     super('yagmi')
-    this.version(1).stores({ habits: 'id', checkins: 'id, habitId', tasks: 'id' })
-    this.version(2).stores({ areas: 'id' }).upgrade(async tx => writeRaw(tx, upgradeV1(await readRaw(tx, ['habits', 'checkins', 'tasks']))))
-    this.version(3).stores({ goals: 'id', goalLogs: 'id' }).upgrade(async tx => writeRaw(tx, upgradeV2(await readRaw(tx, V2))))
-    this.version(4).stores({ visions: 'id', images: 'id', profile: 'id', safety: 'id' }).upgrade(async tx => {
-      const old = await readRaw(tx, V3)
-      await tx.table('safety').put({ id: 'before-4', day: new Date().toISOString().slice(0, 10), text: JSON.stringify({ app: 'yagmi', version: 3, ...old }) })
-      await writeRaw(tx, upgradeV3(old))
+    // Data from before version 5 came from early tests. It isn't converted: the app starts empty instead.
+    this.version(5).stores({ areas: 'id', habits: 'id', checkins: 'id, habitId', tasks: 'id', goals: 'id', goalLogs: 'id', visions: 'id', images: 'id', profile: 'id', notes: 'id' }).upgrade(async tx => {
+      for (const t of TABLES) await tx.table(t).clear()
+      await tx.table('areas').bulkAdd(DEFAULT_AREAS)
     })
-    this.version(5).stores({ notes: 'id' }).upgrade(async tx => {
-      const old = await readRaw(tx, V4)
-      await tx.table('safety').put({ id: 'before-5', day: new Date().toISOString().slice(0, 10), text: JSON.stringify({ app: 'yagmi', version: 4, ...old }) })
-      await writeRaw(tx, upgradeV4(old))
-    })
+    this.version(6).stores({ safety: null })
     this.on('populate', tx => { void tx.table('areas').bulkAdd(DEFAULT_AREAS) })
   }
 }
 export const db = new Store()
 
-export async function loadAll(): Promise<Data> {
-  const names = TABLES.filter(t => t !== 'images')
-  const d = Object.fromEntries(await Promise.all(names.map(async t => [t, await db.table(t).toArray()] as const))) as unknown as Omit<Data, 'pastHabits' | 'profile'> & { profile: Profile[] }
+const SHOWN = TABLES.filter(t => t !== 'images')
+type Rows = Omit<Data, 'pastHabits' | 'profile'> & { profile: Profile[] }
+
+/** Makes something again only when what it is made from has changed. */
+function keep() {
+  let from: unknown[] | null = null, value: unknown
+  return <T>(now: unknown[], make: () => T): T => {
+    if (!from || now.some((x, i) => x !== from![i])) { value = make(); from = now }
+    return value as T
+  }
+}
+/** Puts the tables together. A list stays the very same one until something in it changes, so that nothing is worked out twice. */
+function assembler(): (d: Rows) => Data {
   const alive = <T extends Synced>(rows: T[]) => rows.filter(r => !r.deleted)
   const byOrder = <T extends { order: number; id: string }>(a: T, b: T) => a.order - b.order || a.id.localeCompare(b.id)
   const ids = (rows: Synced[]) => new Set(rows.map(r => r.id))
-  const areas = alive(d.areas).sort(byOrder), A = ids(areas)
   // Links to something deleted read as "none", and come back if the deletion is undone.
   const known = (id: string | null, set: Set<string>) => (id && set.has(id) ? id : null)
-  const visions = alive(d.visions).sort(byOrder).map(v => ({ ...v, areaId: known(v.areaId, A) })), V = ids(visions)
-  const goals = alive(d.goals).sort((a, b) => a.due.localeCompare(b.due)).map(g => ({ ...g, areaId: known(g.areaId, A), visionId: known(g.visionId, V) })), G = ids(goals)
-  const tasks = alive(d.tasks).sort((a, b) => a.createdAt - b.createdAt), P = ids(tasks.filter(t => t.isProject))
-  const linked = <T extends Look & Link>(x: T): T => ({ ...x, areaId: known(x.areaId, A), visionId: known(x.visionId, V), goalId: known(x.goalId, G) })
-  const habits = alive(d.habits).sort(byOrder).map(linked), pastHabits = d.habits.filter(h => h.deleted && h.endDay), H = ids([...habits, ...pastHabits])
-  return {
-    areas, visions, goals, habits, pastHabits,
-    checkins: alive(d.checkins).filter(c => H.has(c.habitId)),
-    tasks: tasks.map(t => ({ ...linked(t), projectId: known(t.projectId, P) })),
-    goalLogs: alive(d.goalLogs).filter(l => G.has(l.goalId)),
-    profile: d.profile.find(p => !p.deleted) ?? null, notes: alive(d.notes).sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.editedAt - a.editedAt),
+  const [a, v, g, h, p, c, t, l, me, n] = Array.from({ length: 10 }, keep)
+  return d => {
+    const areas = a([d.areas], () => alive(d.areas).sort(byOrder)), A = () => ids(areas)
+    const visions = v([d.visions, areas], () => { const all = A(); return alive(d.visions).sort(byOrder).map(x => ({ ...x, areaId: known(x.areaId, all) })) })
+    const goals = g([d.goals, areas, visions], () => { const all = A(), V = ids(visions); return alive(d.goals).sort((x, y) => x.due.localeCompare(y.due)).map(x => ({ ...x, areaId: known(x.areaId, all), visionId: known(x.visionId, V) })) })
+    const linked = () => { const all = A(), V = ids(visions), G = ids(goals); return <T extends Look & Link>(x: T): T => ({ ...x, areaId: known(x.areaId, all), visionId: known(x.visionId, V), goalId: known(x.goalId, G) }) }
+    const habits = h([d.habits, areas, visions, goals], () => alive(d.habits).sort(byOrder).map(linked())), pastHabits = p([d.habits], () => d.habits.filter(x => x.deleted && x.endDay))
+    return {
+      areas, visions, goals, habits, pastHabits,
+      checkins: c([d.checkins, d.habits], () => { const H = ids([...habits, ...pastHabits]); return alive(d.checkins).filter(x => H.has(x.habitId)) }),
+      tasks: t([d.tasks, areas, visions, goals], () => { const tasks = alive(d.tasks).sort((x, y) => x.createdAt - y.createdAt), P = ids(tasks.filter(x => x.isProject)), link = linked(); return tasks.map(x => ({ ...link(x), projectId: known(x.projectId, P) })) }),
+      goalLogs: l([d.goalLogs, goals], () => { const G = ids(goals); return alive(d.goalLogs).filter(x => G.has(x.goalId)) }),
+      profile: me([d.profile], () => d.profile.find(x => !x.deleted) ?? null), notes: n([d.notes], () => alive(d.notes).sort((x, y) => Number(y.pinned) - Number(x.pinned) || y.editedAt - x.editedAt)),
+    }
   }
+}
+export interface Loaded { data: Data | null; unreadable: number }
+/**
+ * Gives all data, and again whenever something changes. Only the tables that changed are read again. Entries that can't
+ * be read are left out, never deleted. `data` is null when the browser doesn't let the app read or save anything.
+ */
+export function watchData(tell: (l: Loaded) => void): () => void {
+  const rows: Record<string, Synced[]> = {}, bad: Record<string, number> = {}, assemble = assembler()
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const ready = () => SHOWN.every(t => rows[t])
+  const give = () => { timer = undefined; tell({ data: assemble(rows as unknown as Rows), unreadable: Object.values(bad).reduce((x, y) => x + y, 0) }) }
+  const watching = SHOWN.map(t => liveQuery(() => db.table<Synced, string>(t).toArray()).subscribe({
+    next: all => {
+      rows[t] = all.filter(r => readable(t, r))
+      bad[t] = all.length - rows[t].length
+      // What changes together arrives together.
+      if (ready()) timer ??= setTimeout(give)
+    },
+    error: () => { if (!ready()) tell({ data: null, unreadable: 0 }) },
+  }))
+  return () => { clearTimeout(timer); watching.forEach(w => w.unsubscribe()) }
+}
+
+/** Tells about everything that could not be saved, wherever it was asked for, unless that place dealt with it itself. */
+export function watchFailures(tell: (outdated: boolean) => void): () => void {
+  const names = Object.values(Dexie.errnames as Record<string, string>)
+  const failed = (e: unknown) => { const name = (e as { name?: string } | null)?.name ?? ''; if (names.includes(name)) tell(name === Dexie.errnames.DatabaseClosed) }
+  const rejected = (e: PromiseRejectionEvent) => failed(e.reason)
+  addEventListener('unhandledrejection', rejected)
+  // Dexie's own promises don't reach the browser's event. They end up here.
+  const zone = (Dexie.Promise as unknown as { PSD: { global: boolean; onunhandled: (e: unknown) => void } }).PSD
+  if (zone.global) zone.onunhandled = failed
+  return () => removeEventListener('unhandledrejection', rejected)
 }
 
 // Sortable by creation time, unique across devices.
@@ -111,21 +143,19 @@ export const record = (h: Habit, day: string, value: number) => db.checkins.put(
 
 // ---- Tasks and projects ----
 
-export function addTask(t: Partial<Task> & { title: string }): string {
-  const id = newId()
-  void db.tasks.add({
+/** Adds a task and gives its id, once it is saved. */
+export const addTask = (t: Partial<Task> & { title: string }): Promise<string> =>
+  db.tasks.add({
     icon: '', color: '', areaId: null, visionId: null, goalId: null, override: false, priority: 0, day: null, span: 'day', start: null, minutes: 60, doneDay: null,
-    isProject: false, persistent: false, projectId: null, frog: null, missed: [], createdAt: Date.now(), ...t, id, ...stamp(),
+    isProject: false, persistent: false, projectId: null, frog: null, missed: [], createdAt: Date.now(), ...t, id: newId(), ...stamp(),
   })
-  return id
-}
 export const editTask = (t: Task, change: Partial<Task>, today: string) => edit(db.tasks)(t.id, replan(t, change, today))
 export const saveTask = (id: string, change: Partial<Task>) => edit(db.tasks)(id, change)
 export const setFrogs = (changes: { id: string; frog: string | null }[]) => db.transaction('rw', db.tasks, async () => { for (const { id, frog } of changes) await edit(db.tasks)(id, { frog }) })
 /** Adds a step to a task, which makes that task a project. */
 export async function addStep(project: Task, title: string) {
   if (!project.isProject) await edit(db.tasks)(project.id, { isProject: true, span: 'day', start: null, projectId: null })
-  addTask({ title, projectId: project.id })
+  await addTask({ title, projectId: project.id })
 }
 /** Deletes tasks, or brings them back. */
 export const setDeleted = (ids: string[], deleted: boolean) => db.transaction('rw', db.tasks, async () => { for (const id of ids) await edit(db.tasks)(id, { deleted }) })
@@ -138,7 +168,7 @@ export const saveSteps = (projectId: string, old: Task[], steps: { id: string | 
       else if (now.title.trim() !== s.title) await edit(db.tasks)(s.id, { title: now.title.trim() })
     }
     // A moment apart each, so that they stay in the order they were written.
-    steps.filter(s => !s.id && s.title.trim()).forEach((s, i) => addTask({ title: s.title.trim(), projectId, createdAt: Date.now() + i }))
+    await Promise.all(steps.filter(s => !s.id && s.title.trim()).map((s, i) => addTask({ title: s.title.trim(), projectId, createdAt: Date.now() + i })))
   })
 
 // ---- Goals and visions ----
@@ -223,8 +253,14 @@ export const attachNote = (link: NoteLink, text: string) =>
 // ---- Backup ----
 
 export async function exportBackup(): Promise<string> {
-  const tables = Object.fromEntries(await Promise.all(TABLES.map(async t => [t, await db.table(t).toArray()] as const)))
-  return JSON.stringify({ app: 'yagmi', version: VERSION, exportedAt: new Date().toISOString(), prefs: getPrefs(), ...tables })
+  const tables: Record<string, unknown[]> = {}, unreadable: Record<string, unknown[]> = {}
+  for (const t of TABLES) {
+    const all: unknown[] = await db.table(t).toArray(), bad = all.filter(r => !readable(t, r))
+    tables[t] = all.filter(r => !bad.includes(r))
+    if (bad.length) unreadable[t] = bad
+  }
+  // What the app can't read goes along separately, so that it isn't lost and the rest can still be loaded.
+  return JSON.stringify({ app: 'yagmi', version: VERSION, exportedAt: new Date().toISOString(), prefs: getPrefs(), ...tables, ...(Object.keys(unreadable).length && { unreadable }) })
 }
 /** Merges a backup into what is here. Returns how many records changed. */
 export async function importBackup(text: string): Promise<number> {

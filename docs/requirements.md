@@ -69,5 +69,7 @@ The order of work is in [handoff.md](handoff.md).
 - **Balance wheel:** the share of planned habits kept in each area over the last 30 days. Nice-tos can add up to 10 points.
 - **Crescendo:** ticks close together each play the next note. After a pause, the day's climb is replayed up to the new note.
 - **Pictures** are kept inside the app, shrunk to a light JPG. A small animated GIF stays as it is.
-- **Before the data changes to a new version,** the app keeps a copy that can be saved from the settings.
+- **When something goes wrong, the app says so, briefly, and only then:** a save that failed (what was typed stays), an entry that can't be read (left out, not deleted), a page that can't be shown (the rest goes on working), a new version while the app is open. Going back with unsaved words asks first.
+- **On a phone, the main thing comes first:** habits before their charts, the day before the inbox.
+- **Data from before version 5** came from early tests and isn't read any more. From then on, everything entered survives every update.
 - **Ready for sync:** every record has a unique id and a last-edited time, and deletions are kept as markers. When two copies differ, the latest edit wins.

@@ -5,7 +5,7 @@ import { useApp, type Preset } from './app-context'
 import { EmojiPicker } from './EmojiPicker'
 import { LookFields } from './LookFields'
 import { NoteField, useNote } from './NotePop'
-import { Choice, DayPicker, linkId, linkOptions, Modal, Pick, readLink } from './ui'
+import { Choice, DayPicker, linkId, linkOptions, Modal, Pick, readLink, useSave } from './ui'
 
 const LENGTHS = [[15, '15 min'], [30, '30 min'], [45, '45 min'], [60, '1 hour'], [90, '1.5 hours'], [120, '2 hours'], [180, '3 hours'], [240, '4 hours']] as const
 interface Step { id: string | null; title: string }
@@ -40,20 +40,23 @@ export function TaskForm({ task: t, project = false, preset = {} }: { task: Task
   const start = f.day && f.span === 'day' && !isProject ? parseTime(f.time) : null, problem = f.time.trim() && f.day && f.span === 'day' && start === null ? 'Write the time like 14:30.' : ''
   const week = weekOf(today), when = [['Today', today, 'day'], ['Tomorrow', addDays(today, 1), 'day'], ['This week', week, 'week'], ['Next week', addDays(week, 7), 'week'], ['No day', null, 'day']] as const
   const now = when.findIndex(([, d, s]) => (f.span === 'week' && f.day ? s === 'week' && d === weekOf(f.day) : s === 'day' && d === f.day)), links = linkOptions(data, linkId(f) ?? '')
+  const saving = useSave(back)
   const save = (e: FormEvent) => {
     e.preventDefault()
     if (!f.title.trim() || problem) return
     const { steps, note: text, time: _, ...rest } = f, all: Partial<Task> & { title: string } = { ...rest, title: f.title.trim(), isProject, start: isProject ? null : start, day: f.persistent ? null : f.day }
-    let id = t?.id
-    if (t) {
-      // Only what was changed, so that an overdue task isn't planned again by renaming it.
-      const change = Object.fromEntries(Object.entries(all).filter(([k, v]) => (k === 'start' ? v !== had : v !== t[k as keyof Task]))) as Partial<Task>
-      if (late && 'start' in change && !('day' in change)) change.day = today
-      if (Object.keys(change).length) changeTask(t, change)
-    } else id = addTask(all)
-    if (isProject) void saveSteps(id!, old, steps)
-    void attachNote({ table: 'tasks', id: id! }, text)
-    back()
+    saving(async () => {
+      const id = t ? t.id : await addTask(all)
+      if (t) await keepChanges(t, all)
+      if (isProject) await saveSteps(id, old, steps)
+      await attachNote({ table: 'tasks', id }, text)
+    })
+  }
+  const keepChanges = async (t: Task, all: Partial<Task>) => {
+    // Only what was changed, so that an overdue task isn't planned again by renaming it.
+    const change = Object.fromEntries(Object.entries(all).filter(([k, v]) => (k === 'start' ? v !== had : v !== t[k as keyof Task]))) as Partial<Task>
+    if (late && 'start' in change && !('day' in change)) change.day = today
+    if (Object.keys(change).length) await changeTask(t, change)
   }
   return (
     <Modal value={f} name={f.title.trim() || `this ${kind}`} onClose={back} className="form-window">

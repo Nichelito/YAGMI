@@ -1,0 +1,381 @@
+{
+ "an update keeps every entry": [],
+ "and shows the same day": true,
+ "momentum and groups": [
+  "77",
+  [
+   "Workout",
+   "Go for a walk",
+   "Deep work",
+   "Call a friend",
+   "Read"
+  ],
+  [
+   "🧬 Health",
+   "⚒️ Work & Craft",
+   "🔗 Relationship",
+   "🧠 Learning"
+  ],
+  [
+   "Renew passport!!!",
+   "Client call!!",
+   "Dentist"
+  ]
+ ],
+ "goal and its stages": [
+  [
+   "Grow my newsletter",
+   2000,
+   1
+  ]
+ ],
+ "areas": [
+  "🧬Health",
+  "⚒️Work & Craft",
+  "🔗Relationship",
+  "🧠Learning",
+  "👁️Spirituality",
+  "🎉Fun"
+ ],
+ "frog text": [
+  "What’s the one thing today?\n🐸",
+  "What’s the one thing tomorrow?\n🐸"
+ ],
+ "drag frog to a task": [
+  [
+   "Client call!!",
+   "Renew passport!!!",
+   "Dentist"
+  ],
+  true,
+  0,
+  0
+ ],
+ "drag frog to another": [
+  null,
+  true,
+  [
+   "Dentist",
+   "Renew passport!!!",
+   "Client call!!"
+  ]
+ ],
+ "drag frog back": [
+  null,
+  "What’s the one thing today?\n🐸"
+ ],
+ "click frog, choose": [
+  [
+   "Renew passport",
+   "Client call",
+   "Dentist"
+  ],
+  [
+   "Renew passport!!!",
+   "Client call!!",
+   "Dentist"
+  ],
+  0
+ ],
+ "finish frog": [
+  true,
+  "Another frog for today?\n🐸",
+  0,
+  [
+   "Client call!!",
+   "Dentist",
+   "Renew passport!!!"
+  ]
+ ],
+ "type a frog for tomorrow": [
+  [
+   "Write chapter one"
+  ],
+  0
+ ],
+ "moving a frog gives it back": [
+  true,
+  null,
+  1
+ ],
+ "left view, right edit": [
+  "Dentist",
+  "Today, 15:00 – 15:45 · added on Thursday, January 1 1970",
+  "Edit task"
+ ],
+ "edit and note": [
+  3,
+  null,
+  [
+   [
+    "Bring the card\n\n- ask about the bill",
+    {
+     "table": "tasks",
+     "id": "dent"
+    }
+   ]
+  ],
+  0
+ ],
+ "dots, unsaved prompt": [
+  "Bring the card\n\n- ask about the bill",
+  1,
+  0
+ ],
+ "habit form": [
+  "Edit habit",
+  1
+ ],
+ "goal view": [
+  1,
+  1,
+  "✓ 1,000 subscribers reached on Dec 31 2026",
+  "1,000 subscribers reached on Dec 31 2026, in 2 months"
+ ],
+ "go through relations": [
+  "⚒️ Work & Craft\n›\n⭐ House by the sea\n›\n🎯 Grow my newsletter",
+  [
+   "Create home page",
+   "Choose a domain"
+  ],
+  "House by the sea",
+  "Create a website",
+  "Grow my newsletter"
+ ],
+ "add from the view": [
+  "🔒 ⚒️ Work & Craft and this colour come from Grow my newsletter.",
+  true,
+  [
+   "Create a website\n1 of 2 steps",
+   "Write a page\nDaily"
+  ]
+ ],
+ "guard and review": [
+  "2 open items still serve this goal |  | If you complete it now, they will be unlinked. We recommend moving them first. |  | Complete anyway | Cancel | Review them",
+  1,
+  2,
+  "2 open items are linked here.\n\nMove all to…"
+ ],
+ "move and undo": [
+  [
+   "⭐\nHouse by the sea"
+  ],
+  "vision-house by the sea",
+  null,
+  "Moved “Write a page” to “House by the sea”\nUndo",
+  true
+ ],
+ "complete anyway and undo": [
+  [
+   true,
+   null,
+   "#2f5bea",
+   "work",
+   0,
+   "Completed 1 goal"
+  ],
+  null,
+  true
+ ],
+ "go further": [
+  2,
+  2100,
+  5000,
+  "✓ 2,000 subscribers reached on Dec 31 2026",
+  1
+ ],
+ "columns": [
+  [
+   "Name",
+   "Due date ↓",
+   "Priority",
+   "Area",
+   "Project"
+  ],
+  [
+   "Today 3",
+   "No date 2"
+  ]
+ ],
+ "sort and filter": [
+  "Name | Due date | Priority ↓ | Area | Project",
+  "Sort by Priority, then Due date",
+  [
+   "Dentist",
+   "Client call",
+   "Buy a birthday gift",
+   "Create home page"
+  ]
+ ],
+ "views": [
+  "Important",
+  [
+   "All",
+   "Overdue or high priority\n✎\n✕",
+   "Not linked to a goal\n✎\n✕",
+   "By goal\n✎\n✕",
+   "Important\n✎\n✕"
+  ],
+  5,
+  "Deleted the view “Not linked to a goal”\nUndo"
+ ],
+ "drag to a group": 3,
+ "add task window": [
+  true,
+  555
+ ],
+ "new project": [
+  true,
+  [
+   "Call movers",
+   "Find boxes"
+  ]
+ ],
+ "edit project steps": [
+  true,
+  [
+   [
+    "Buy boxes",
+    false
+   ],
+   [
+    "Call movers",
+    true
+   ]
+  ]
+ ],
+ "right-click a day": [
+  1,
+  44
+ ],
+ "habit view and back from edit": [
+  "📖 Read",
+  1
+ ],
+ "drag habit to an area": [
+  [
+   "Workout",
+   "Go for a walk",
+   "Deep work",
+   "Write a page",
+   "Call a friend",
+   "Read"
+  ],
+  [
+   "Go for a walk",
+   "Deep work",
+   "Write a page",
+   "Call a friend",
+   "Workout",
+   "Read"
+  ],
+  "learning"
+ ],
+ "frog in the week": [
+  "Another? 🐸",
+  true,
+  0,
+  "Write chapter one 🐸"
+ ],
+ "click an hour": [
+  "New task",
+  "13:00"
+ ],
+ "notes": [
+  [
+   "Groceries",
+   "Ideas for the book"
+  ],
+  [
+   "📌 Ideas for the book",
+   "Groceries"
+  ],
+  [
+   "📌 Ideas for the book\nStart with the sea.\ntoday",
+   "Groceries\nmilk\ntoday",
+   "Bring the card\n- ask about the bill\ntoday, on Dentist"
+  ],
+  [
+   "📌 Ideas for the book"
+  ],
+  "Dentist",
+  [
+   "Deleted “Bring the card”\nUndo",
+   2
+  ],
+  [
+   "blank left",
+   0
+  ]
+ ],
+ "delete from view, undo": [
+  0,
+  "Deleted “Client call”\nUndo",
+  0,
+  1
+ ],
+ "achieve a vision": [
+  "One open item still serves this vision",
+  "Achieved 1 vision",
+  null,
+  true
+ ],
+ "finish a project in its window": [
+  0,
+  true,
+  "Completed 1 project"
+ ],
+ "menu editor": [
+  [
+   "today",
+   "Activity: projects,tasks,calendar",
+   "Structure: vision,goals,dashboard,habits",
+   "Tools: notes"
+  ],
+  [
+   "today",
+   "projects",
+   "tasks",
+   "calendar",
+   "Structure: goals,vision,dashboard,habits",
+   "Tools: ",
+   "Mind: notes"
+  ],
+  [
+   "Today",
+   "Projects",
+   "Tasks",
+   "Calendar",
+   "Structure",
+   "Mind"
+  ]
+ ],
+ "backup to a phone": [
+  5,
+  "Backup loaded: 283 entries added or updated",
+  true,
+  [
+   "hold edits",
+   "Edit task"
+  ],
+  [
+   "tap views",
+   1,
+   1
+  ],
+  [
+   "tap frog",
+   1
+  ],
+  [
+   "hold a day",
+   1
+  ],
+  [
+   "too wide",
+   []
+  ]
+ ],
+ "works offline": 6,
+ "errors": []
+}

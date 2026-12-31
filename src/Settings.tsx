@@ -1,8 +1,8 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react'
-import { useLiveQuery } from 'dexie-react-hooks'
-import { addArea, db, editArea, exportBackup, importBackup, realignWeeks, saveProfile } from './db'
+import { addArea, editArea, importBackup, realignWeeks, saveProfile } from './db'
 import { playDone } from './feedback'
-import { clock, COLORS, dayKey, parseTime, shortDate, type Area } from './logic'
+import { saveBackup } from './file'
+import { clock, COLORS, parseTime, type Area } from './logic'
 import { useApp } from './app-context'
 import { paint } from './colors'
 import { EmojiPicker } from './EmojiPicker'
@@ -61,25 +61,15 @@ function HourField({ value, label, onSave }: { value: number; label: string; onS
   return <label className="field">{label}<input className="text time" value={text} onChange={e => setText(e.target.value)} onBlur={save} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur() }} /></label>
 }
 
-const saveFile = (text: string, name: string) => {
-  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' })), a = document.createElement('a')
-  a.href = url
-  a.download = name
-  a.click()
-  setTimeout(() => URL.revokeObjectURL(url), 10_000)
-}
-
 export function Settings() {
-  const { notify, data, today } = useApp(), prefs = usePrefs(), { profile } = data
+  const { notify, data, today, unreadable } = useApp(), prefs = usePrefs(), { profile } = data
   const [name, setName] = useState(profile?.name ?? '')
   const [menu, setMenu] = useState(false)
-  const safety = useLiveQuery(() => db.safety.toArray(), [])?.at(-1)
   const between = (from: number, to: number) => {
     const end = to === 0 ? 1440 : to
     if (end - from < 60) return notify({ text: 'The calendar needs to show at least one hour.' })
     setPrefs({ from, to: end })
   }
-  const save = async () => saveFile(await exportBackup(), `yagmi-backup-${dayKey(new Date())}.json`)
   const load = async (e: ChangeEvent<HTMLInputElement>) => {
     const input = e.target, file = input.files?.[0]
     if (!file) return
@@ -131,9 +121,9 @@ export function Settings() {
       <section>
         <h2>Your data</h2>
         <p>Everything you enter stays in this browser on this device. Clearing the browser’s site data erases it, so save a backup now and then.</p>
-        {safety && <p className="hint">Before the last big update, the app kept a copy of your data from {shortDate(safety.day)}. <button className="link" onClick={() => saveFile(safety.text, `yagmi-before-update-${safety.day}.json`)}>Save that copy</button></p>}
+        {unreadable > 0 && <p className="hint">{unreadable === 1 ? 'One entry' : `${unreadable} entries`} could not be read and {unreadable === 1 ? 'is' : 'are'} left out. Nothing was deleted, and a backup keeps {unreadable === 1 ? 'it' : 'them'} too.</p>}
         <div className="data-actions">
-          <button className="primary" onClick={() => void save()}>Save a backup</button>
+          <button className="primary" onClick={() => void saveBackup()}>Save a backup</button>
           <label className="file">Load a backup<input type="file" accept="application/json,.json" onChange={e => void load(e)} /></label>
         </div>
         <p className="hint">Loading merges the backup with what is here. When both have the same entry, the latest edit is kept.</p>

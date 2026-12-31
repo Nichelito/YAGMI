@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
 import { DndContext, DragOverlay, useDraggable, type DragStartEvent } from '@dnd-kit/core'
 import { addTask } from './db'
 import { addDays, addMonths, clock, columns, dateSpan, dayLetters, goalState, GREY, isFrog, longDate, lookOf, monthName, monthOf, placed, quarterFrom, range, toDate, weekOf, type Task } from './logic'
@@ -7,7 +7,7 @@ import { FrogAsk, FrogButton } from './Frog'
 import { useDrag } from './press'
 import { getPrefs, setPrefs, usePrefs } from './prefs'
 import { Frog, TaskCheck, TaskRow, useFrog, useOpenTask, useTaskFacts } from './TaskRow'
-import { Choice, DayNav } from './ui'
+import { Choice, DayNav, useAddLine } from './ui'
 
 const HOUR = 48
 type Drop = { kind: 'inbox' } | { kind: 'day' | 'week'; day: string } | { kind: 'time'; day: string; start: number } | { kind: 'frog'; day: string; id: string }
@@ -168,7 +168,7 @@ function Quarter({ cursor, drop, openWeek }: { cursor: string; drop: Drop | null
 export function Calendar() {
   const { data: { tasks }, today, changeTask, frog } = useApp(), { view, split } = usePrefs()
   const [cursor, setCursor] = useState(today)
-  const [title, setTitle] = useState('')
+  const { text: title, setText: setTitle, submit: capture } = useAddLine(name => addTask({ title: name }))
   const [moving, setMoving] = useState<Task | null>(null), [frogDay, setFrogDay] = useState<string | null>(null)
   const [drop, setDrop] = useState<Drop | null>(null)
   const pointer = useRef({ x: 0, y: 0 }), grab = useRef(0), target = useRef<Drop | null>(null)
@@ -232,7 +232,6 @@ export function Calendar() {
     // In the month, moving to another day keeps the time.
     changeTask(t, d.kind === 'inbox' ? { day: null, span: 'day', start: null } : { day: d.day, span: d.kind === 'week' ? 'week' : 'day', start: d.kind === 'time' ? d.start : view === 'month' && t.span === 'day' ? t.start : null })
   }
-  const capture = (e: FormEvent) => { e.preventDefault(); if (title.trim()) { addTask({ title: title.trim() }); setTitle('') } }
   const rows = (list: Task[], from: string) => list.map(t => <Drag key={t.id} task={t} from={from}><TaskRow task={t} hide={{ day: true, project: true }} /></Drag>)
   const openDay = (d: string) => { setCursor(d); setPrefs({ view: 'day' }) }
 

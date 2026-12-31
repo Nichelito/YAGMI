@@ -135,8 +135,17 @@ function lastDone(own: Own, until: string, from: string): string | null {
 /** What one day meant for a habit: `gain` and `miss` are shares of a normal step of momentum. */
 interface Step { day: string; must: boolean; counts: boolean; gain: number; miss: number; met: boolean; broke: boolean }
 const GAIN = [0, 0.5, 1, 1.5]
-/** Goes through a habit's life day by day. Today can only add, because it isn't over. */
-export function walk(h: Habit, own: Own, today: string): Step[] {
+const walks = new WeakMap<Own, { h: Habit; today: string; steps: Step[] }>()
+/** Goes through a habit's life day by day. Momentum and streaks both need it, so the last walk is kept. */
+export function walk(h: Habit, own: Own, today: string): readonly Step[] {
+  const known = walks.get(own)
+  if (known && known.h === h && known.today === today) return known.steps
+  const steps = walkAll(h, own, today)
+  walks.set(own, { h, today, steps })
+  return steps
+}
+/** Today can only add, because it isn't over. */
+function walkAll(h: Habit, own: Own, today: string): Step[] {
   const first = firstDay(h, own), end = h.endDay && h.endDay <= today ? addDays(h.endDay, -1) : today, out: Step[] = []
   let rule: Rule | null = null, count = 0, sum = 0, last: string | null = null, met = false, missFrom = first
   for (let day = first; day <= end; day = addDays(day, 1)) {

@@ -5,7 +5,7 @@ import { useApp, type Preset } from './app-context'
 import { EmojiPicker } from './EmojiPicker'
 import { LookFields } from './LookFields'
 import { NoteField, useNote } from './NotePop'
-import { Check, Choice, Choices, linkId, linkOptions, Modal, Pick, readLink, readNumber, weekdayOptions } from './ui'
+import { Check, Choice, Choices, linkId, linkOptions, Modal, Pick, readLink, readNumber, useSave, weekdayOptions } from './ui'
 
 const KINDS = [['day', 'Daily'], ['week', 'Weekly'], ['month', 'Monthly'], ['every', 'Every few days']] as const
 const ALL = [0, 1, 2, 3, 4, 5, 6]
@@ -36,6 +36,7 @@ export function HabitForm({ habit, preset = {} }: { habit: Habit | null; preset?
     : f.measured && f.target && !(t && t > 0) ? 'The target needs to be a number above zero.'
     : f.measured && f.leveled && f.min && f.bonus && !(lo && t && hi && lo > 0 && lo < t && t < hi) ? 'Commit, target and bonus need to go up.' : ''
 
+  const saving = useSave(close)
   const save = (ev: FormEvent) => {
     ev.preventDefault()
     if (!f.name.trim() || problem) return
@@ -46,8 +47,7 @@ export function HabitForm({ habit, preset = {} }: { habit: Habit | null; preset?
       name: f.name.trim(), icon: f.icon, color: f.color, areaId: f.areaId, visionId: f.visionId, goalId: f.goalId, override: f.override, moment: f.moment, must: f.must, every, feeding,
       measure: f.measured ? { unit, target: t!, levels: f.leveled ? { min: lo!, bonus: hi! } : null, per: f.per } : null,
     }
-    close()
-    void saveHabit(habit, fields, today, order).then(id => attachNote({ table: 'habits', id }, f.note))
+    saving(async () => attachNote({ table: 'habits', id: await saveHabit(habit, fields, today, order) }, f.note))
   }
   const remove = () => {
     void deleteHabit(habit!, today)

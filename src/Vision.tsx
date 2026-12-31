@@ -7,7 +7,7 @@ import { paint } from './colors'
 import { EmojiPicker } from './EmojiPicker'
 import { download, shrink } from './image'
 import { usePress } from './press'
-import { AreaPick, ColorPick, count, Modal } from './ui'
+import { AreaPick, ColorPick, count, Finished, Modal, useSave } from './ui'
 
 export const useImage = (id: string | null) => useLiveQuery(async () => (id ? ((await db.images.get(id))?.data ?? '') : ''), [id], '')
 export const cover = (data: string) => (data ? ({ backgroundImage: `url("${data}")` } as CSSProperties) : undefined)
@@ -38,14 +38,16 @@ export function VisionForm({ vision, statement = false }: { vision: Dream | null
   const { data, today, notify, back: close } = useApp(), me = data.profile, from = statement ? me : vision, picture = useImage(from?.image ?? null)
   const [f, set] = useState({ name: statement ? (me?.statement ?? '') : (vision?.name ?? ''), text: from?.text ?? '', icon: from?.icon ?? (statement ? '🌟' : ''), color: from?.color ?? '', areaId: vision?.areaId ?? null, image: null as string | null })
   const put = (c: Partial<typeof f>) => set(old => ({ ...old, ...c })), shown = f.image ?? picture
-  const save = async (e: FormEvent) => {
+  const saving = useSave(close)
+  const save = (e: FormEvent) => {
     e.preventDefault()
-    if (!f.name.trim()) return
-    const old = from?.image ?? null, image = f.image === null ? old : f.image ? await addImage(f.image) : null
-    if (old && image !== old) void dropImage(old)
-    const look = { icon: f.icon || '⭐', color: f.color || '#7a3fe0', text: f.text.trim(), image }
-    void (statement ? saveProfile(me, { ...look, statement: f.name.trim() }) : saveVision(vision, { ...look, name: f.name.trim(), areaId: f.areaId }, data.visions, today))
-    close()
+    if (f.name.trim()) saving(async () => {
+      const old = from?.image ?? null, image = f.image === null ? old : f.image ? await addImage(f.image) : null
+      const look = { icon: f.icon || '⭐', color: f.color || '#7a3fe0', text: f.text.trim(), image }
+      await (statement ? saveProfile(me, { ...look, statement: f.name.trim() }) : saveVision(vision, { ...look, name: f.name.trim(), areaId: f.areaId }, data.visions, today))
+      // Only once nothing uses it any more.
+      if (old && image !== old) await dropImage(old)
+    })
   }
   const remove = () => {
     void editVision(vision!.id, { deleted: true })
@@ -54,7 +56,7 @@ export function VisionForm({ vision, statement = false }: { vision: Dream | null
   return (
     <Modal value={f} name={statement ? 'your life statement' : f.name.trim() || 'this vision'} onClose={close} className="form-window wide-dialog">
       {() => (
-        <form onSubmit={e => void save(e)}>
+        <form onSubmit={save}>
           <h2>{statement ? 'Your life statement' : vision ? 'Edit vision' : 'New vision'}</h2>
           {statement ? <label className="field">Who will you be, what will you give in return, and by when?<textarea className="text" autoFocus rows={4} value={f.name} onChange={e => put({ name: e.target.value })} maxLength={1200} placeholder={`I${me?.name ? `, ${me.name},` : ''} will … In return I will give … By … I will have …`} /></label>
             : <label className="field">What is the dream?<input className="text" autoFocus={!vision} required value={f.name} onChange={e => put({ name: e.target.value })} maxLength={100} placeholder="A house by the sea" /></label>}
@@ -95,7 +97,7 @@ export function Vision() {
       <div className="page-head"><h1>Vision</h1><button className="primary" onClick={() => create('visions')}>Add vision</button></div>
       {!visions.length && <p>A vision is a dream you can see: what it looks like, how it feels, who is there. Goals, projects and habits can then grow from it.</p>}
       <div className="visions">{open.map(v => <Card key={v.id} vision={v} />)}</div>
-      {done.length > 0 && <details className="completed"><summary>Achieved <span>{count(done.length, 'vision')}</span></summary><div className="visions">{done.map(v => <Card key={v.id} vision={v} />)}</div></details>}
+      {done.length > 0 && <Finished label={<>Achieved <span>{count(done.length, 'vision')}</span></>} items={done}>{shown => <div className="visions">{shown.map(v => <Card key={v.id} vision={v} />)}</div>}</Finished>}
     </>
   )
 }

@@ -4,7 +4,7 @@ import { conditions, fieldName, filterFields, groupChange, grouped, groupFields,
 import { useApp } from './app-context'
 import { useDrag } from './press'
 import { getPrefs, setPrefs, usePrefs, type ListPrefs } from './prefs'
-import { Chevron, count, Pick, PickMany, PopButton } from './ui'
+import { Chevron, count, Finished, Pick, PickMany, PopButton } from './ui'
 
 /** How a list is filtered, sorted and grouped right now. */
 export function useList(kind: ListKind) {
@@ -135,7 +135,7 @@ export function Grouped<K extends 'tasks' | 'projects' | 'goals'>({ kind, items,
           {g.items.length ? cells(g.items, !!by) : <p className="drop-here">Drop it here</p>}
         </Drop>
       ))}
-      {done.length > 0 && <details className="completed"><summary>Completed <span>{count(done.length, kind.slice(0, -1))}</span></summary>{cells(done, false)}</details>}
+      {done.length > 0 && <Finished label={<>Completed <span>{count(done.length, kind.slice(0, -1))}</span></>} items={done}>{shown => cells(shown, false)}</Finished>}
       <DragOverlay dropAnimation={null} className="overlay">{moving && <div className="chip lifted-chip">{nameOf(moving)}</div>}</DragOverlay>
     </DndContext>
   )

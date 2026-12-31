@@ -1,11 +1,11 @@
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { addTask, editTask } from './db'
-import { goalOf, lookOf, visionOf, type Task } from './logic'
+import { goalOf, lookOf, visionOf, withId, type Task } from './logic'
 import { useApp } from './app-context'
 import { Grouped, ListBar, useList, useListed } from './ListBar'
 import { COLUMNS, setPrefs, usePrefs, type Column } from './prefs'
 import { Dots, Frog, PRIORITIES, PriorityMark, TaskCheck, useFrog, useOpenTask, useTaskFacts } from './TaskRow'
-import { Choices, Chevron, PopButton } from './ui'
+import { Choices, Chevron, PopButton, useAddLine } from './ui'
 
 const NAMES: Record<Column, string> = { due: 'Due date', priority: 'Priority', area: 'Area', vision: 'Vision', goal: 'Goal', project: 'Project' }
 
@@ -13,7 +13,7 @@ function Line({ task: t, show }: { task: Task; show: Column[] }) {
   const { data, edit } = useApp(), press = useOpenTask(t), area = data.areas.find(a => a.id === lookOf(data, t).areaId), { late, facts } = useTaskFacts(t, { project: true }), frog = useFrog(t)
   const cell: Record<Column, ReactNode> = {
     due: late ? <b className="overdue">{late}</b> : facts.join(', '), priority: t.priority ? <><PriorityMark priority={t.priority} /> {PRIORITIES[t.priority]}</> : '',
-    area: area && `${area.icon} ${area.name}`, vision: visionOf(data, t)?.name, goal: goalOf(data, t)?.name, project: data.tasks.find(p => p.id === t.projectId)?.title,
+    area: area && `${area.icon} ${area.name}`, vision: visionOf(data, t)?.name, goal: goalOf(data, t)?.name, project: withId(data.tasks, t.projectId)?.title,
   }
   return (
     <div className="task-line" data-done={!!t.doneDay} data-frog={frog}>
@@ -35,10 +35,9 @@ function Head({ show }: { show: Column[] }) {
 }
 
 export function Tasks() {
-  const { data, today, create } = useApp(), { columns } = usePrefs(), [text, setText] = useState(''), [search, setSearch] = useState('')
+  const { data, today, create } = useApp(), { columns } = usePrefs(), { text, setText, submit } = useAddLine(title => addTask({ title })), [search, setSearch] = useState('')
   const words = search.trim().toLowerCase(), all = data.tasks.filter(t => !t.isProject), list = useListed('tasks', all).filter(t => t.title.toLowerCase().includes(words))
   const open = list.filter(t => !t.doneDay), done = list.filter(t => t.doneDay).sort((a, b) => b.doneDay!.localeCompare(a.doneDay!))
-  const submit = (e: FormEvent) => { e.preventDefault(); if (text.trim()) { addTask({ title: text.trim() }); setText('') } }
   return (
     <>
       <div className="page-head"><h1>Tasks</h1><button className="primary" onClick={() => create('tasks')}>Add task</button></div>

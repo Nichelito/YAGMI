@@ -407,6 +407,8 @@ summary { cursor: pointer; font-weight: 650 } summary span { color: var(--soft);
 .note-editor textarea { flex: 1; width: 100%; padding: .4rem 1.4rem 1.4rem; border: 0; outline: 0; resize: none; background: none; line-height: 1.6; font-size: 1.05rem } .only-small { display: none }
 
 @media (max-width: 1000px) {
+  /* The habits before their charts, and the day before the inbox. */
+  .habits { display: flex; flex-direction: column } .habits > * { min-width: 0 } .habits > .overview { order: 1; margin: 2rem 0 0 } .plan aside { order: 2 }
   .plan-body, .day-below, .overview { grid-template-columns: 1fr }
   .times[data-days='7'] .times-inner, .month-inner { min-width: 760px } .times-scroll { height: 30rem }
   .habit-row { grid-template-columns: 1rem minmax(7rem, 1fr) auto 5.4rem 2.4rem } .stat.kept, .stat.sum, .habit-row.head > :nth-last-child(-n + 2) { display: none }
@@ -425,3 +427,4 @@ summary { cursor: pointer; font-weight: 650 } summary span { color: var(--soft);
 }
 :root[data-motion='off'] *, :root[data-motion='off'] *::after { animation: none !important; transition: none !important }
 @media (prefers-reduced-motion: reduce) { *, *::after { animation: none !important; transition: none !important } }
+.broken { display: grid; gap: 1rem; justify-items: start; padding-block: 2rem }

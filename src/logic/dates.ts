@@ -10,7 +10,15 @@ export function toDate(day: string): Date {
   const [y, m, d] = day.split('-').map(Number)
   return new Date(y, m - 1, d)
 }
-export function addDays(day: string, n: number): string {
+// Histories are walked day by day, so the day after and the weekday are worth remembering.
+const after = new Map<string, string>(), weekdays = new Map<string, number>()
+function remember<T>(known: Map<string, T>, day: string, find: () => T): T {
+  let v = known.get(day)
+  if (v === undefined) known.set(day, (v = find()))
+  return v
+}
+export const addDays = (day: string, n: number): string => (n === 1 ? remember(after, day, () => shift(day, 1)) : shift(day, n))
+function shift(day: string, n: number): string {
   const d = toDate(day)
   return dayKey(new Date(d.getFullYear(), d.getMonth(), d.getDate() + n))
 }
@@ -19,7 +27,7 @@ export function addMonths(day: string, n: number): string {
   return dayKey(new Date(d.getFullYear(), d.getMonth() + n, 1))
 }
 export const daysBetween = (a: string, b: string) => Math.round((toDate(b).getTime() - toDate(a).getTime()) / 864e5)
-export const weekday = (day: string) => toDate(day).getDay()
+export const weekday = (day: string) => remember(weekdays, day, () => toDate(day).getDay())
 export function range(from: string, to: string): string[] {
   const out: string[] = []
   for (let d = from; d <= to; d = addDays(d, 1)) out.push(d)

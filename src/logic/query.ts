@@ -1,6 +1,6 @@
 import { addDays, weekOf } from './dates'
 import { habitRate, ownOf, ruleNow, streak } from './habits'
-import { goalIcon, goalOf, goalState, lookOf, placed, visionOf } from './plan'
+import { goalIcon, goalOf, goalState, lookOf, placed, visionOf, withId } from './plan'
 import type { Data, Goal, Habit, Moment, Task } from './types'
 
 // One way to filter, sort and group for every list in the app.
@@ -48,7 +48,7 @@ const taskName = name<Task>(t => t.title), created: Field<Task> = { name: 'Creat
 const FIELDS: { [K in ListKind]: Fields<Items[K]> } = {
   tasks: {
     due, priority, area, vision, goal,
-    project: { name: 'Project', values: d => [...d.tasks.filter(p => p.isProject && !p.doneDay).map(p => ({ id: p.id, name: p.title, icon: p.icon })), { id: '', name: 'No project' }], of: t => t.projectId ?? '', rank: (t, d) => d.tasks.find(p => p.id === t.projectId)?.title.toLowerCase() ?? null },
+    project: { name: 'Project', values: d => [...d.tasks.filter(p => p.isProject && !p.doneDay).map(p => ({ id: p.id, name: p.title, icon: p.icon })), { id: '', name: 'No project' }], of: t => t.projectId ?? '', rank: (t, d) => withId(d.tasks, t.projectId)?.title.toLowerCase() ?? null },
     name: taskName, created,
   },
   projects: {

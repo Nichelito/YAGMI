@@ -21,7 +21,7 @@ const lines = (text: string) => { const l = text.split('\n').map(x => x.trim()).
 /** The text of one note. It saves itself while you type. */
 function Editor({ note: n, owner, onClose, onDelete }: { note: Note; owner: string | null; onClose: () => void; onDelete: () => void }) {
   const { view } = useApp(), [text, setText] = useState(n.text), waiting = useRef<number | undefined>(undefined), now = useRef(n.text), saved = useRef(n.text), gone = useRef(false)
-  const flush = () => { clearTimeout(waiting.current); if (!gone.current && now.current !== saved.current) { saved.current = now.current; void writeNote(n.id, now.current) } }
+  const flush = () => { clearTimeout(waiting.current); if (!gone.current && now.current !== saved.current) { const before = saved.current, text = (saved.current = now.current); void writeNote(n.id, text).catch(e => { if (saved.current === text) saved.current = before; throw e }) } }
   useEffect(() => {
     addEventListener('pagehide', flush)
     document.addEventListener('visibilitychange', flush)

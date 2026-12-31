@@ -9,7 +9,7 @@ function Which({ day, close }: { day: string; close: () => void }) {
   const { data, today, frog } = useApp(), [text, setText] = useState('')
   const now = frogOf(data.tasks, day, today)?.id ?? null, open = tasksOn(data.tasks, day, today).filter(t => !t.doneDay)
   const choose = (id: string | null) => { frog(day, id); close() }
-  const submit = (e: FormEvent) => { e.preventDefault(); if (text.trim()) choose(addTask({ title: text.trim(), day })) }
+  const submit = (e: FormEvent) => { e.preventDefault(); if (text.trim()) void addTask({ title: text.trim(), day }).then(choose) }
   return (
     <>
       <p className="list-group">Which one?</p>

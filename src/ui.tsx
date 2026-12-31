@@ -1,8 +1,9 @@
 // Small shared pieces, so that every menu, date, window and field in the app looks and behaves the same.
-import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 import { addDays, addMonths, COLORS, dayLetters, goalIcon, monthName, monthOf, nameDay, range, shortDate, toDate, weekOf, type Data } from './logic'
 import { spotOf, useApp, type Spot } from './app-context'
 import { fromHsv, paint, readHex, toHsv } from './colors'
+import { useAskBeforeLeaving } from './leave'
 import { setPrefs, usePrefs } from './prefs'
 
 // ---- Floating panels ----
@@ -175,7 +176,9 @@ export function Modal({ value, name, onClose, className = '', children }: { valu
   const ref = useRef<HTMLDialogElement>(null), ask = useRef<HTMLDialogElement>(null), title = useId()
   const now = JSON.stringify(value), first = useRef(now), pressed = useRef(false)
   useLayoutEffect(() => { if (!ref.current!.open) ref.current!.showModal() }, [])
-  const request = () => { if (now === first.current) onClose(); else ask.current!.showModal() }
+  const check = () => { if (!ask.current!.open) ask.current!.showModal() }, unsaved = now !== first.current
+  const request = () => { if (unsaved) check(); else onClose() }
+  useAskBeforeLeaving(unsaved, check)
   const outside = (e: { target: EventTarget; currentTarget: EventTarget; clientX: number; clientY: number }) => {
     const r = (e.currentTarget as Element).getBoundingClientRect()
     return e.target === e.currentTarget && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)
@@ -242,3 +245,39 @@ export const count = (n: number, unit: string) => `${n} ${unit}${n === 1 ? '' : 
 export const number = (n: number) => n.toLocaleString('en', { maximumFractionDigits: 2 })
 /** Reads a number typed with a comma or a point. Null if it isn't one. */
 export const readNumber = (text: string) => { const n = Number(text.trim().replace(/[\s_]/g, '').replace(',', '.')); return text.trim() && Number.isFinite(n) ? n : null }
+
+// ---- Saving ----
+
+/** Saves what is in a window, and closes it once that worked. Until then, pressing again does nothing. */
+export function useSave(close: () => void) {
+  const busy = useRef(false)
+  return (work: () => Promise<unknown>) => {
+    if (busy.current) return
+    busy.current = true
+    void work().then(close, e => { busy.current = false; throw e })
+  }
+}
+/** A field to add something by typing it and pressing Enter. If it could not be saved, the words come back. */
+export function useAddLine(add: (text: string) => Promise<unknown>) {
+  const [text, setText] = useState('')
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
+    const typed = text.trim()
+    if (!typed) return
+    setText('')
+    void add(typed).catch(err => { setText(now => now || typed); throw err })
+  }
+  return { text, setText, submit }
+}
+/** The closed list of what is finished. Its rows are only made once it is open, and further down as you get there. */
+export function Finished<T>({ label, items, children }: { label: ReactNode; items: T[]; children: (shown: T[]) => ReactNode }) {
+  const [open, setOpen] = useState(false), [n, setN] = useState(SCREENFUL), end = useRef<HTMLDivElement>(null), more = open && n < items.length
+  useEffect(() => {
+    if (!more) return
+    const watch = new IntersectionObserver(seen => { if (seen.some(x => x.isIntersecting)) setN(k => k + SCREENFUL) }, { rootMargin: '800px' })
+    watch.observe(end.current!)
+    return () => watch.disconnect()
+  }, [more, n])
+  return <details className="completed" onToggle={e => { if (e.target === e.currentTarget) setOpen(e.currentTarget.open) }}><summary>{label}</summary>{open && children(items.slice(0, n))}{more && <div ref={end} />}</details>
+}
+const SCREENFUL = 40

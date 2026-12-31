@@ -1,6 +1,6 @@
 # Handoff
 
-Written on December 31, 2026, for whoever continues this project, human or AI. The code it describes is commit `577e708`.
+Written on December 31, 2026, for whoever continues this project, human or AI. The code it describes is the release "Faster and sturdier".
 
 Read this first, then [requirements.md](requirements.md), which holds the screens, the rules and the decisions. When something changes, update these two files, so that they stay true.
 
@@ -8,17 +8,23 @@ The previous AI wrote both the code and this document. Take what is said here ab
 
 ## The plan, in this order
 
-The owner of the project, Nichelito, set this sequence. **The next step is step 1.**
+The owner of the project, Nichelito, set this sequence. **The next step is step 3.**
 
-### 1. Full audit of the code
+### 1. Full audit of the code: done
 
-By a fresh pair of eyes: clutter, improvements, suggestions, wrong approaches, and anything else worth knowing. The question to answer: is what exists today optimal, and does it allow the plan to continue with no doubts?
+The structure is sound and can carry the plan. The weak spots were speed with years of data, and what happens when something goes wrong.
 
-The audit is a report, not a change. Nichelito doesn't read code, so it has to be clear without it.
+### 2. Decide what to do with the findings: done
 
-### 2. Decide what to do with the findings
+Agreed and built: everything under the hood that changes no function and no layout, see "Faster and sturdier" below.
 
-Look at the audit together, and decide whether to optimise first, what, and how far.
+Agreed to leave as it is: the **Dashboard**. It repeats parts of Today, and Nichelito wants to keep it that way. Nothing gets removed from a page for the sake of tidiness.
+
+Left for when the Linux app is made, because it has to do with moving and restoring data:
+
+- **Loading an older backup doesn't bring back what was deleted since.** The deletion counts as the latest edit. Wanted: a list of what was recently deleted, and a choice to go back to exactly what a backup holds.
+- **Settings don't come along to a new device.** Theme, menu and saved views are in the backup, but are only used if nothing was chosen yet, and closing the welcome window already counts as a choice. Keeping them with the data would solve it.
+- **A name typed in the welcome window wins over the life statement in a backup** that is loaded after it.
 
 ### 3. Choose the direction, together
 
@@ -50,16 +56,17 @@ How it came to be:
 | `e5928e8` | Seven screens, amounts with units, progress bar, balance wheel, emoji search |
 | `20a155d` | Visions, links between everything, Must and Nice-to, habits as lines, ranks and quotes, calendar, menu groups, light and dark theme |
 | `577e708` | The frog, windows to view and edit, goal stages, notes, saved views, menu editor, new life areas |
+| Faster and sturdier | No new functions. Fast with years of data, clear messages when something goes wrong, old conversions removed, full tests before publishing |
 
 ### What was tested, and what wasn't
 
-Tested in Chrome, on a computer and at phone size: every feature, both themes, working offline, moving a backup to another browser, and updating from the version before with data in it. Data from the very first version was tested too.
+Tested in Chrome, on a computer and at phone size: every feature, both themes, working offline, moving a backup to another browser, updating from the version before with data in it, failed saves, unreadable entries, and five years of data on a slowed down computer.
 
-Never tested: Firefox, Safari, a real phone, screen readers, and years of data. Nobody has confirmed how the frog's croak sounds.
+Never tested: Firefox, Safari, a real phone and screen readers. Nobody has confirmed how the frog's croak sounds.
 
 ## The last tests that were asked for
 
-Nichelito has **not yet reviewed the last release**. This is what was suggested to try. If step 3 goes towards feedback, resume here.
+Nichelito has **not yet reviewed the release with the frog** (`577e708`). This is what was suggested to try. If step 3 goes towards feedback, resume here.
 
 - **The frog:** drag it onto a task, or click it to pick from a list. Then finish that task. Does the croak sound right?
 - **Clicks:** left click opens an item with its links, graphs and note. Right-click edits it, with a single click. On a phone, hold and let go to edit.
@@ -91,11 +98,16 @@ Discussed, not decided. Nothing of it is built.
 
 **What was found**
 
-- A trial opened the current build in a desktop window with Electron 45, without changes. It was thrown away. A comment in `vite.config.ts` still mentions Tauri from an early idea. No tool has been chosen.
+- A trial opened the current build in a desktop window with Electron 45, without changes. It was thrown away.  No tool has been chosen.
 - Built-in updates for `.deb` files are described as a beta feature of electron-updater, and ask for the Linux password. AppImages can update without it, but on Ubuntu 24.04 they need an extra library and can run into its sandbox rules.
 - What was suggested: a folder with ordinary files that the user chooses, saving after each change, dated copies in the same folder, and encryption as a second step. A forgotten passphrase would mean lost data. Nichelito has not answered yet.
 
 **Still to ask:** which version of Linux Mint, and where the folder should be. A `YAGMI` folder in the home folder was suggested.
+
+## Known, and not fixed yet
+
+- **Dragging a habit to another area:** the groups shift during the drag, because empty ones appear. Held still for a moment, the habit can land one area lower than where it was aimed. It shows where it will land, and it was like this before.
+- **Finished things on a persistent list** stay in it for good, so a shopping list only gets longer.
 
 ## Tried and changed
 
@@ -118,7 +130,8 @@ React and TypeScript, built with Vite. The data is in IndexedDB through Dexie. N
 | Where | What |
 |---|---|
 | `src/logic/` | The rules, without any screen: dates, habits and momentum, goals and tasks, filters, backups and data upgrades. Its tests are next to it |
-| `src/db.ts` | Everything that reads or writes the data |
+| `src/db.ts` | Everything that reads or writes the data. `watchData` gives it to the app, and reads only the tables that changed |
+| `src/leave.ts`, `update.ts`, `Boundary.tsx` | Asking before unsaved words are lost, hearing about a new version, and keeping a mistake on one page from taking down the rest |
 | `src/prefs.ts` | Settings of this device: theme, menu, saved views. Kept apart from the data |
 | `src/App.tsx`, `app-context.ts` | Pages, open windows, and the actions every screen shares |
 | `src/View.tsx`, `Windows.tsx`, `*Form.tsx` | The window to view an item, and the forms to edit one |
@@ -127,7 +140,9 @@ React and TypeScript, built with Vite. The data is in IndexedDB through Dexie. N
 | Other files in `src/` | One per page or part, named after it |
 | `scripts/emoji.mjs` | Makes the emoji lists in `src/emoji/` |
 
-The data is at version 5. Every earlier version is upgraded step by step, both in the browser (`src/db.ts`) and when loading a backup (`src/logic/backup.ts`). Before an upgrade, the app keeps a copy that can be saved from Settings.
+The data is at version 5. Earlier versions were only used for trying things out and are not converted: the app starts empty instead, and says that such a backup is too old. From version 5 on, data is converted, never dropped. The next change to it needs an upgrade in `src/db.ts` and the same one in `parseBackup` (`src/logic/backup.ts`). The database itself counts separately and is at 6.
+
+Every entry is checked when it is read (`readable` in `src/logic/backup.ts`). One that doesn't fit is left out, not deleted, and goes along separately in a backup. So when an entry gets a new field, change the check with it, or everything seems to be gone.
 
 ## Run, test, publish
 
@@ -139,9 +154,11 @@ npm run build            # what gets published
 tests/browser/run.sh     # the whole app in Chrome, needs Python with Playwright
 ```
 
-The browser tests build an earlier version, fill it with sample data, update it, and then use the app like a person would. They print what they see instead of a plain pass or fail: read the output, and look for lines that start with `!!`. The path to Chrome can be set with `CHROME`. They start from release `20a155d`; to start from a later one, their first steps have to follow what that version looked like.
+The browser tests build the version before, fill it with sample data, update it, and then use the app like a person would. They compare each step with `tests/browser/expected`, and fail if anything differs. A line that starts with `!!` is a step that failed. They always take place on December 31, 2026, whatever the day is.
 
-Every push to `main` runs the rule tests and publishes the app a moment later. The browser tests are not part of that.
+After a change that is meant to work differently, run them with `YAGMI_TEST_RECORD=1` and read what changed in `expected`. The path to Chrome can be set with `CHROME`.
+
+Every push to `main` runs all tests, and publishes the app only if they pass. That takes a few minutes.
 
 ## Always
 
@@ -160,3 +177,5 @@ Facts that cost time once:
 - An open window makes everything behind it unreachable, including messages with "Undo", and hides animations on the page.
 - Two parts of the app using the same CSS class name changed each other's look, twice.
 - Waiting for a timer inside a database transaction ends it early, without an error.
+- Dexie's own promises don't reach the browser's event for unhandled errors, so a failed save was silent. `watchFailures` in `src/db.ts` listens to both.
+- Rows inside a closed list still cost time. Thousands of finished tasks made the Tasks page take many seconds, so `Finished` in `src/ui.tsx` only makes them once it is open.

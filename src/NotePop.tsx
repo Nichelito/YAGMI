@@ -2,12 +2,12 @@ import { useState } from 'react'
 import { attachNote } from './db'
 import type { NoteLink } from './logic'
 import { useApp } from './app-context'
-import { Modal } from './ui'
+import { Modal, useSave } from './ui'
 
 /** Nothing but the text, Cancel and Save. */
-export function NotePop({ name, value, onSave, onClose }: { name: string; value: string; onSave: (text: string) => void; onClose: () => void }) {
+export function NotePop({ name, value, onSave, onClose }: { name: string; value: string; onSave: (text: string) => unknown; onClose: () => void }) {
   const [text, setText] = useState(value)
-  const save = () => { onSave(text); onClose() }
+  const saving = useSave(onClose), save = () => saving(async () => onSave(text))
   return (
     <Modal value={text} name={`the note on ${name}`} onClose={onClose} className="note-window">
       {() => (
@@ -21,7 +21,7 @@ export function NotePop({ name, value, onSave, onClose }: { name: string; value:
   )
 }
 /** The note inside a form. It is saved together with the rest. */
-export function NoteField({ name, value, onChange }: { name: string; value: string; onChange: (text: string) => void }) {
+export function NoteField({ name, value, onChange }: { name: string; value: string; onChange: (text: string) => unknown }) {
   const [open, setOpen] = useState(false)
   return (
     <div className="note-block">
@@ -32,4 +32,4 @@ export function NoteField({ name, value, onChange }: { name: string; value: stri
 }
 export const useNote = (id: string | undefined) => useApp().data.notes.find(n => n.link && n.link.id === id && n.text.trim())?.text ?? ''
 /** The note of an item, where the item is shown. */
-export const ItemNote = ({ link, name }: { link: NoteLink; name: string }) => <NoteField name={name} value={useNote(link.id)} onChange={text => void attachNote(link, text)} />
+export const ItemNote = ({ link, name }: { link: NoteLink; name: string }) => <NoteField name={name} value={useNote(link.id)} onChange={text => attachNote(link, text)} />

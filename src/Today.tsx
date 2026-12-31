@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { DndContext, DragOverlay, pointerWithin, useDraggable, useDroppable, type CollisionDetection, type DragEndEvent } from '@dnd-kit/core'
 import { addTask } from './db'
 import { addDays, daySummary, grouped, longDate, nameDay, ruleOn, sorted, standing, tasksOn, type Task } from './logic'
@@ -9,7 +9,7 @@ import { HabitLine } from './HabitLine'
 import { setPrefs, usePrefs } from './prefs'
 import { useDrag } from './press'
 import { TaskRow } from './TaskRow'
-import { Choice, DayNav } from './ui'
+import { Choice, DayNav, useAddLine } from './ui'
 
 /** A task that can be dragged to another day, and that the frog of its day can be dropped on. */
 function Movable({ task, day, children }: { task: Task; day: string; children: ReactNode }) {
@@ -23,9 +23,8 @@ const detect: CollisionDetection = args => {
 }
 function TaskList({ day, title, add, tools }: { day: string; title: string; add: string; tools?: ReactNode }) {
   const { data, today } = useApp(), { sort } = usePrefs()
-  const [text, setText] = useState('')
+  const { text, setText, submit } = useAddLine(title => addTask({ title, day }))
   const { setNodeRef, isOver } = useDroppable({ id: day }), list = tasksOn(data.tasks, day, today, sort)
-  const submit = (e: FormEvent) => { e.preventDefault(); if (text.trim()) { addTask({ title: text.trim(), day }); setText('') } }
   return (
     <section ref={setNodeRef} className="task-list" data-over={isOver}>
       <div className="section-head"><h2>{title}</h2>{tools}</div>
