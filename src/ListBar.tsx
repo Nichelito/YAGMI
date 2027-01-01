@@ -82,7 +82,7 @@ function Views({ kind, close }: { kind: ListKind; close: () => void }) {
         <div key={v.id} className="view-row">
           <button type="button" aria-pressed={view === v.id} onClick={() => show(v)}>{v.name}</button>
           <button type="button" className="mini" aria-label={`Rename ${v.name}`} title="Rename" onClick={() => setNaming(v.id)}>✎</button>
-          <button type="button" className="mini" aria-label={`Delete ${v.name}`} title="Delete" onClick={() => remove(v)}>✕</button>
+          <button type="button" className="mini danger-quiet" aria-label={`Delete ${v.name}`} title="Delete" onClick={() => remove(v)}>✕</button>
         </div>
       ))}
     </>

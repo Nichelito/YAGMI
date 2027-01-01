@@ -1,35 +1,51 @@
-import { useState } from 'react'
-import { attachNote } from './db'
-import type { NoteLink } from './logic'
+import { lazy, Suspense, useState } from 'react'
+import { attachNote, trashNote } from './db'
+import { dayKey, nameDay, noteLines, type Note, type NoteLink } from './logic'
 import { useApp } from './app-context'
 import { Modal, useSave } from './ui'
 
-/** Nothing but the text, Cancel and Save. */
-export function NotePop({ name, value, onSave, onClose }: { name: string; value: string; onSave: (text: string) => unknown; onClose: () => void }) {
+// The editor is a big part of the app, so it is only loaded where something is written.
+export const Writing = lazy(() => import('./Writing'))
+
+/** A note on something, with Cancel and Save. */
+export function NotePop({ name, value, onSave, onClose, onDelete }: { name: string; value: string; onSave: (text: string) => unknown; onClose: () => void; onDelete?: () => void }) {
   const [text, setText] = useState(value)
   const saving = useSave(onClose), save = () => saving(async () => onSave(text))
   return (
     <Modal value={text} name={`the note on ${name}`} onClose={onClose} className="note-window">
       {() => (
         <>
-          <textarea className="text" autoFocus rows={10} aria-label={`Note on ${name}`} placeholder="Write anything" value={text} onChange={e => setText(e.target.value)} onFocus={e => e.target.setSelectionRange(text.length, text.length)}
-            onKeyDown={e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); save() } }} />
-          <div className="dialog-actions"><button type="button" className="quiet" onClick={onClose}>Cancel</button><button type="button" className="primary" onClick={save}>Save</button></div>
+          <Suspense fallback={<div className="writing" />}><Writing text={value} onChange={setText} onSave={save} focus={value ? 'text' : 'title'} /></Suspense>
+          <div className="dialog-actions">{onDelete && <button type="button" className="danger" onClick={onDelete}>Delete note</button>}<button type="button" className="secondary" onClick={onClose}>Cancel</button><button type="button" className="primary" onClick={save}>Save</button></div>
         </>
       )}
     </Modal>
   )
 }
-/** The note inside a form. It is saved together with the rest. */
+const Card = ({ text, when, onOpen }: { text: string; when?: string; onOpen: () => void }) => {
+  const { title, more } = noteLines(text)
+  return <button type="button" className="note-card" title="Edit the note" onClick={onOpen}><strong>{title}</strong>{more && <span>{more}</span>}{when && <small>{when}</small>}</button>
+}
+/** The first note of something that is still being made. It is saved together with the rest. */
 export function NoteField({ name, value, onChange }: { name: string; value: string; onChange: (text: string) => unknown }) {
   const [open, setOpen] = useState(false)
   return (
     <div className="note-block">
-      {value.trim() ? <button type="button" className="note-text" title="Edit the note" onClick={() => setOpen(true)}>{value}</button> : <button type="button" className="quiet add" onClick={() => setOpen(true)}>+ Add a note</button>}
+      {value.trim() ? <Card text={value} onOpen={() => setOpen(true)} /> : <button type="button" className="quiet add" onClick={() => setOpen(true)}>+ Add a note</button>}
       {open && <NotePop name={name} value={value} onSave={onChange} onClose={() => setOpen(false)} />}
     </div>
   )
 }
-export const useNote = (id: string | undefined) => useApp().data.notes.find(n => n.link && n.link.id === id && n.text.trim())?.text ?? ''
-/** The note of an item, where the item is shown. */
-export const ItemNote = ({ link, name }: { link: NoteLink; name: string }) => <NoteField name={name} value={useNote(link.id)} onChange={text => attachNote(link, text)} />
+/** All notes of an item, where the item is shown. */
+export function ItemNotes({ link, name }: { link: NoteLink; name: string }) {
+  const { data, today, notify } = useApp(), [open, setOpen] = useState<Note | 'new' | null>(null), old = open === 'new' ? null : open
+  const list = data.notes.filter(n => n.link?.id === link.id && n.trashed === null && n.text.trim()).sort((a, b) => a.createdAt - b.createdAt)
+  const remove = (n: Note) => { setOpen(null); void trashNote(n.id); notify({ text: `“${noteLines(n.text).title}” is in the trash`, undo: () => void trashNote(n.id, false) }) }
+  return (
+    <div className="note-block">
+      {list.map(n => <Card key={n.id} text={n.text} when={nameDay(dayKey(new Date(n.editedAt)), today)} onOpen={() => setOpen(n)} />)}
+      <button type="button" className="quiet add" onClick={() => setOpen('new')}>{list.length ? '+ Add another note' : '+ Add a note'}</button>
+      {open && <NotePop name={name} value={old?.text ?? ''} onSave={text => attachNote(link, text, old?.id)} onClose={() => setOpen(null)} onDelete={old ? () => remove(old) : undefined} />}
+    </div>
+  )
+}

@@ -1,12 +1,13 @@
-import { addDays, weekOf } from './dates'
+import { addDays, monthName, monthOf, weekOf } from './dates'
 import { habitRate, ownOf, ruleNow, streak } from './habits'
+import { isComplete } from './journal'
 import { goalIcon, goalOf, goalState, lookOf, placed, visionOf, withId } from './plan'
-import type { Data, Goal, Habit, Moment, Task } from './types'
+import type { Data, Entry, Goal, Habit, Moment, Task } from './types'
 
 // One way to filter, sort and group for every list in the app.
 
-export type ListKind = 'projects' | 'tasks' | 'goals' | 'habits'
-export interface Items { projects: Task; tasks: Task; goals: Goal; habits: Habit }
+export type ListKind = 'projects' | 'tasks' | 'goals' | 'habits' | 'journal'
+export interface Items { projects: Task; tasks: Task; goals: Goal; habits: Habit; journal: Entry }
 /** `field` is any of `values`, or none of them. An empty value stands for "nothing set". */
 export interface Condition { field: string; not: boolean; values: string[] }
 export interface Order { field: string; down: boolean }
@@ -72,6 +73,16 @@ const FIELDS: { [K in ListKind]: Fields<Items[K]> } = {
     streak: { name: 'Streak', rank: (h, d, today) => streak(h, ownOf(d.checkins, h.id), today).current }, kept: { name: 'Kept, 30 days', rank: (h, d, today) => habitRate(h, ownOf(d.checkins, h.id), today) },
     name: name(h => h.name),
   },
+  // The day an entry is about, never the day it was written.
+  journal: {
+    day: { name: 'Date', values: () => [{ id: 'today', name: 'Today' }, { id: 'week', name: 'Last 7 days' }, { id: 'month', name: 'Last 30 days' }, { id: 'older', name: 'Older' }], of: (e, _, today) => (e.day >= today ? 'today' : e.day > addDays(today, -7) ? 'week' : e.day > addDays(today, -30) ? 'month' : 'older'), rank: e => e.day },
+    month: { name: 'Month', values: d => [...new Set(d.entries.map(e => monthOf(e.day)))].map(m => ({ id: m, name: monthName(m) })), of: e => monthOf(e.day) },
+    type: {
+      name: 'Type', values: d => { const known = d.templates.map(t => ({ id: t.id, name: t.name, icon: t.icon })); return [...known, ...[...new Map(d.entries.filter(e => !known.some(t => t.id === e.templateId)).map(e => [e.templateId, { id: e.templateId, name: e.name, icon: e.icon }])).values()]] },
+      of: e => e.templateId, rank: e => e.name.toLowerCase(),
+    },
+    status: { name: 'Status', values: () => [{ id: 'complete', name: 'Complete' }, { id: 'incomplete', name: 'Incomplete' }], of: e => (isComplete(e) ? 'complete' : 'incomplete'), rank: e => (isComplete(e) ? 1 : 0) },
+  },
 }
 const field = <K extends ListKind>(kind: K, id: string) => (Object.hasOwn(FIELDS[kind], id) ? (FIELDS[kind][id] as Field<Items[K]>) : null)
 const list = (kind: ListKind, has: (f: Field<never>) => unknown): Value[] => Object.entries(FIELDS[kind]).filter(([, f]) => has(f as Field<never>)).map(([id, f]) => ({ id, name: f.name }))
@@ -119,6 +130,7 @@ const one = (field: string, down = false): Order => ({ field, down }), is = (fie
 export const PLAIN: Record<ListKind, Query> = {
   tasks: { where: [], sort: [one('due'), one('priority')], group: 'due' }, projects: { where: [], sort: [one('due'), one('priority')], group: null },
   goals: { where: [], sort: [one('due')], group: 'vision' }, habits: { where: [], sort: [one('manual')], group: 'moment' },
+  journal: { where: [], sort: [one('day', true)], group: null },
 }
 /** Views to start with. They can be renamed or deleted like any other. */
 export const READY: Record<ListKind, SavedView[]> = {
@@ -136,6 +148,7 @@ export const READY: Record<ListKind, SavedView[]> = {
     { id: 'musts', name: 'Musts only', where: [[is('must', 'must')]], sort: [one('kept')], group: null },
     { id: 'loose', name: 'Not linked to anything', where: [[is('goal', ''), is('vision', '')]], sort: [one('manual')], group: null },
   ],
+  journal: [{ id: 'by-month', name: 'By month', where: [], sort: [one('day', true)], group: 'month' }, { id: 'by-type', name: 'By type', where: [], sort: [one('day', true)], group: 'type' }],
 }
 /** Reads a query from storage. Anything that isn't one falls back to the plain list. */
 export function readQuery(kind: ListKind, raw: unknown): Query {
@@ -148,7 +161,7 @@ export function readQuery(kind: ListKind, raw: unknown): Query {
 }
 
 /** What changes when an item is dragged into a group. Null when that can't be done by dragging. */
-export function groupChange<K extends ListKind>(kind: K, x: Items[K], by: string, to: string, data: Data, today: string): Partial<Items[K]> | null {
+export function groupChange<K extends Exclude<ListKind, 'journal'>>(kind: K, x: Items[K], by: string, to: string, data: Data, today: string): Partial<Items[K]> | null {
   const id = to || null, look = lookOf(data, x), inProject = 'projectId' in x && !!x.projectId
   const change = (): Partial<Task> | Partial<Goal> | Partial<Habit> | null => {
     // Something linked is unlocked, since it no longer matches where its area came from.

@@ -1,0 +1,322 @@
+{
+ "formatting is kept": [
+  "Trip\nPack **light** & fast, 2 < 3\n\n- [x] Tickets\n- [ ] Passport\n\n## Later\n\n- one\n- two",
+  [
+   "Pack light & fast, 2 < 3 ☑ Tickets ☐ Passport Later • one • two"
+  ],
+  4,
+  "light",
+  "Later",
+  true
+ ],
+ "a link, and more room": [
+  true,
+  false,
+  true
+ ],
+ "notes follow a finished task": [
+  [
+   "Card",
+   "Bill"
+  ],
+  [
+   "Bill\nabout it",
+   "Card\nabout it now"
+  ],
+  [
+   "Trip"
+  ],
+  [
+   "Card",
+   "Bill"
+  ],
+  "Archive",
+  "Linked to task\nDentist",
+  [
+   "Bill",
+   "Trip"
+  ]
+ ],
+ "the trash": [
+  [
+   "Bill",
+   "Card",
+   "Trip"
+  ],
+  "Moved to the trash: “Trip”",
+  false,
+  [
+   "Trip"
+  ],
+  [
+   "30 days left"
+  ],
+  "false",
+  0,
+  [],
+  true,
+  [
+   "Trip"
+  ],
+  [
+   "Bill",
+   "Card"
+  ],
+  [],
+  1
+ ],
+ "an entry in steps, left for later": [
+  [
+   "Day Score",
+   "Wins",
+   "Gratitude",
+   "Analog",
+   "Free",
+   "Dream",
+   "3-FR",
+   "SCAN",
+   "SCIS"
+  ],
+  [
+   "+ Create new Template",
+   "Cancel"
+  ],
+  [
+   "Date\nToday, Thursday, December 31 2026\nChange"
+  ],
+  "What do you want to write?",
+  0,
+  [
+   "Date\nSunday, December 20 2026\nChange"
+  ],
+  [
+   "1",
+   "2",
+   "3"
+  ],
+  0,
+  true,
+  "To complete it, answer question 2.",
+  0,
+  [
+   "3-FR"
+  ],
+  [
+   "Incomplete"
+  ],
+  {
+   "q1a": "Woke up, worked",
+   "q3a": "Calm"
+  },
+  false
+ ],
+ "completed later": [
+  1,
+  3,
+  [
+   "Woke up, worked",
+   "Nothing written",
+   "Calm"
+  ],
+  "Moral/Ethical Review",
+  true,
+  1,
+  [],
+  true,
+  "3-FR is complete",
+  [
+   "1",
+   "0"
+  ],
+  0
+ ],
+ "nothing written, and one a day": [
+  0,
+  1,
+  false,
+  {},
+  [
+   "Analog",
+   "3-FR"
+  ],
+  0,
+  "✍️ There is already one",
+  1,
+  1,
+  1,
+  0
+ ],
+ "right-click edits, delete can be undone": [
+  "✍️ Analog",
+  "Done",
+  [
+   "Blue notebook, page 12",
+   "Woke up, worked"
+  ],
+  1,
+  "Deleted Analog, today",
+  {
+   "q1a": "Blue notebook, page 12"
+  }
+ ],
+ "squares, counts, search and groups": [
+  [
+   "entries",
+   "incomplete"
+  ],
+  "1 entry on Sun, Dec 20 2026",
+  [
+   "3-FR"
+  ],
+  "Sunday, December 20 2026 ✕",
+  2,
+  [
+   "Analog"
+  ],
+  [
+   "December 2026"
+  ]
+ ],
+ "a template of one’s own": [
+  "Give it a title.",
+  "There is already a template with this title.",
+  [
+   "1",
+   "2"
+  ],
+  [
+   "1",
+   "2",
+   "3",
+   "4",
+   "5",
+   "6",
+   "7",
+   "8",
+   "9",
+   "10"
+  ],
+  [
+   "8",
+   "Nothing",
+   "Well"
+  ],
+  [
+   "How did you sleep?"
+  ],
+  true
+ ],
+ "deleting templates": [
+  0,
+  0,
+  false,
+  [
+   "🕯️ SCIS"
+  ],
+  true,
+  0,
+  [
+   "Sleep",
+   "Analog",
+   "3-FR"
+  ]
+ ],
+ "the day before five": [
+  true,
+  [
+   "Fill in Today Score"
+  ],
+  [
+   "☹️",
+   "😐",
+   "🙂",
+   "😁",
+   "🥳"
+  ],
+  true,
+  null,
+  "Yesterday",
+  [
+   "Score this day"
+  ],
+  "Tomorrow",
+  0
+ ],
+ "the evening: score, wins, gratitude": [
+  [
+   "☹️",
+   "😐",
+   "🙂",
+   "😁",
+   "🥳"
+  ],
+  {
+   "score": 4
+  },
+  "😁",
+  [
+   "🏆\nWins",
+   "🙏\nGratitude"
+  ],
+  [
+   "🙏\nGratitude"
+  ],
+  2,
+  0,
+  true,
+  [
+   "😁"
+  ],
+  0,
+  [
+   "😁\n4\n/ 5",
+   "Good walk"
+  ]
+ ],
+ "a quote comes back, and the score is on the dashboard": [
+  0,
+  [
+   "“I am so proud of myself today because I called”\n– Ann, Monday, December 28 2026"
+  ],
+  1,
+  "😁 4 Thu, Dec 31 2026"
+ ],
+ "sounds": [
+  true,
+  "Minimalist",
+  0,
+  true,
+  "None",
+  0,
+  false
+ ],
+ "sixteen different examples": [
+  16,
+  true
+ ],
+ "a backup on a phone": [
+  {
+   "entries": 7,
+   "templates": 1,
+   "notes": 1
+  },
+  [
+   "journal",
+   true
+  ],
+  [
+   "notes",
+   true
+  ],
+  [
+   "today",
+   true
+  ],
+  [
+   "dashboard",
+   true
+  ],
+  true
+ ],
+ "errors": []
+}

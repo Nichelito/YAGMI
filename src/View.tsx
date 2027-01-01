@@ -9,7 +9,7 @@ import { AmountChart, Calendar, GoalChart, MomentumChart } from './charts'
 import { paint } from './colors'
 import { GoalActions, GoalProgress, useGoal } from './GoalParts'
 import { howOften } from './HabitLine'
-import { ItemNote } from './NotePop'
+import { ItemNotes } from './NotePop'
 import { Frog, PRIORITIES, TaskCheck, TaskRow, useFrog } from './TaskRow'
 import { count, Finished, linkOptions, Modal, number, Pick, readLink, useAddLine } from './ui'
 import { cover, HELP, useImage } from './Vision'
@@ -164,7 +164,7 @@ export function ViewWindow({ table, id, moving, deeper, close }: { table: Table;
             </div>
             {id !== 'me' && <h2 className="view-title">{task && !task.isProject && <TaskCheck task={task} />}<span data-done={!!task?.doneDay}><span className="task-title">{!story && icon} {name || 'Untitled'}</span></span>{task && <FrogOf task={task} />}</h2>}
             {goal && <GoalView goal={goal} moving={moving} />}{habit && <HabitView habit={habit} />}{task && <TaskView task={task} />}{story && <VisionView vision={vision} moving={moving} />}
-            {item && <ItemNote link={{ table, id }} name={name} />}
+            {(item || vision) && <ItemNotes link={{ table, id }} name={name} />}
           </div>
         </article>
       )}

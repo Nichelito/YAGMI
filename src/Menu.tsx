@@ -2,7 +2,7 @@ import { useLayoutEffect } from 'react'
 import { getPrefs, setPrefs, usePrefs, type Page } from './prefs'
 import { arrowKeys, Chevron, PopButton } from './ui'
 
-const NAMES: Record<Page, string> = { today: 'Today', dashboard: 'Dashboard', projects: 'Projects', tasks: 'Tasks', calendar: 'Calendar', vision: 'Vision', goals: 'Goals', habits: 'Habits', notes: 'Notes', settings: 'Settings' }
+const NAMES: Record<Page, string> = { today: 'Today', dashboard: 'Dashboard', projects: 'Projects', tasks: 'Tasks', calendar: 'Calendar', vision: 'Vision', goals: 'Goals', habits: 'Habits', notes: 'Notes', journal: 'Journal', settings: 'Settings' }
 export const standardName = (p: Page) => NAMES[p]
 export const menuName = (p: Page) => getPrefs().menu.names[p]?.trim() || NAMES[p]
 

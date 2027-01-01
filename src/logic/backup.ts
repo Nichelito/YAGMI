@@ -30,6 +30,8 @@ const every = (e: unknown) => obj(e) && (
   e.kind === 'month' ? orNull(days)(e.days) && orNull(v => list(v, whole(1, 31)))(e.dates) && whole(1, 31)(e.times) :
   e.kind === 'every' && whole(1, 3650)(e.n))
 const measure = (m: unknown) => obj(m) && str(m.unit) && num(m.target) && (m.per === 'time' || m.per === 'total') && (m.levels === null || (obj(m.levels) && num(m.levels.min) && num(m.levels.bonus)))
+const asks = (v: unknown) => Array.isArray(v) && v.length > 0 && list(v, q => obj(q) && str(q.id) && str(q.text) && str(q.hint) && str(q.more) && Array.isArray(q.fields) && q.fields.length > 0 &&
+  list(q.fields, f => obj(f) && str(f.id) && (f.kind === 'text' || f.kind === 'number') && str(f.label) && bool(f.required) && num(f.min) && num(f.max) && orNull(num)(f.limit)))
 const VALID: Record<TableName, (r: Raw) => boolean> = {
   areas: a => str(a.name) && str(a.icon) && num(a.order),
   visions: v => look(v) && str(v.name) && str(v.text) && id(v.image) && num(v.order) && day(v.createdDay) && maybeDay(v.doneDay),
@@ -43,14 +45,22 @@ const VALID: Record<TableName, (r: Raw) => boolean> = {
     bool(t.isProject) && bool(t.persistent) && id(t.projectId) && id(t.goalId) && id(t.visionId) && bool(t.override) && maybeDay(t.frog) && list(t.missed, m => obj(m) && day(m.from) && day(m.to)),
   goals: g => look(g) && str(g.name) && id(g.visionId) && bool(g.override) && str(g.unit) && num(g.from) && num(g.target) && day(g.createdDay) && day(g.due) && maybeDay(g.doneDay) && orNull(num)(g.doneValue) &&
     list(g.stages, s => obj(s) && num(s.from) && day(s.start) && num(s.target) && day(s.due) && num(s.value) && day(s.day)),
-  notes: n => str(n.text) && bool(n.pinned) && num(n.createdAt) && num(n.editedAt) && orNull(l => obj(l) && ['visions', 'goals', 'habits', 'tasks'].includes(l.table as string) && str(l.id))(n.link),
+  notes: n => str(n.text) && bool(n.pinned) && num(n.createdAt) && num(n.editedAt) && orNull(l => obj(l) && ['visions', 'goals', 'habits', 'tasks'].includes(l.table as string) && str(l.id))(n.link) &&
+    orNull(bool)(n.archived) && orNull(num)(n.trashed),
+  templates: t => str(t.name) && str(t.subtitle) && str(t.description) && str(t.icon) && color(t.color) && num(t.order) && bool(t.hidden) && num(t.createdAt) && asks(t.questions),
+  entries: e => str(e.templateId) && day(e.day) && num(e.createdAt) && str(e.name) && str(e.icon) && color(e.color) && bool(e.done) && asks(e.questions) && obj(e.answers) && Object.values(e.answers).every(v => str(v) || num(v)),
   goalLogs: l => str(l.goalId) && day(l.day) && num(l.value) && num(l.fed),
 }
 /** Is this an entry the app can work with? Anything else could stop a whole page from showing. */
 export const readable = (table: TableName, r: unknown): boolean => base(r) && VALID[table](r)
 
 /** The version of the data. The first ones were only for trying things out, and are no longer read. */
-export const VERSION = 5
+export const VERSION = 6
+/** Brings data from an earlier version to this one. The same is written in desktop/vault.cjs, and a test compares them. */
+export function upgrade(version: number, d: Raw): Raw {
+  if (version < 6) d = { ...d, notes: Array.isArray(d.notes) ? d.notes.map(n => (obj(n) ? { archived: null, trashed: null, ...n } : n)) : d.notes, templates: [], entries: [] }
+  return d
+}
 /** Reads a backup file. Throws if it isn't one, before anything is written. */
 export function parseBackup(text: string): { tables: Record<TableName, Synced[]>; prefs: unknown } {
   const bad = new Error('This file is not a YAGMI backup. Nothing was changed.')
@@ -58,8 +68,8 @@ export function parseBackup(text: string): { tables: Record<TableName, Synced[]>
   try { d = JSON.parse(text) } catch { throw bad }
   if (!obj(d) || d.app !== 'yagmi' || !Number.isInteger(d.version) || (d.version as number) < 1) throw bad
   if ((d.version as number) > VERSION) throw new Error('This backup comes from a newer version of YAGMI. Reload the page to update, then try again.')
-  if ((d.version as number) < VERSION) throw new Error('This backup comes from an early test version of YAGMI, which can no longer be read. Nothing was changed.')
-  const f = d
+  if ((d.version as number) < 5) throw new Error('This backup comes from an early test version of YAGMI, which can no longer be read. Nothing was changed.')
+  const f = upgrade(d.version as number, d)
   if (!TABLES.every(k => Array.isArray(f[k]) && (f[k] as unknown[]).every(r => readable(k, r)))) throw bad
   return { tables: Object.fromEntries(TABLES.map(k => [k, f[k]])) as unknown as Record<TableName, Synced[]>, prefs: f.prefs }
 }

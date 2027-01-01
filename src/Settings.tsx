@@ -8,6 +8,7 @@ import { clock, COLORS, parseTime, type Area } from './logic'
 import { useApp } from './app-context'
 import { paint } from './colors'
 import { EmojiPicker } from './EmojiPicker'
+import { useExample } from './examples'
 import { MenuEditor } from './MenuEditor'
 import { setPrefs, usePrefs } from './prefs'
 import { Check, Choice } from './ui'
@@ -27,7 +28,7 @@ function AreaRow({ area }: { area: Area }) {
     <li>
       <EmojiPicker value={area.icon} onPick={icon => void editArea(area.id, { icon })} label={`Icon of ${area.name}`} />
       <input className="text" aria-label={`Name of ${area.name}`} value={name} maxLength={30} onChange={e => setName(e.target.value)} onBlur={save} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur() }} />
-      <button className="quiet" aria-label={`Delete ${area.name}`} onClick={remove}>Delete</button>
+      <button className="quiet danger-quiet" aria-label={`Delete ${area.name}`} onClick={remove}>Delete</button>
     </li>
   )
 }
@@ -35,7 +36,7 @@ function AreaRow({ area }: { area: Area }) {
 function Areas() {
   const { areas } = useApp().data
   const [name, setName] = useState('')
-  const [icon, setIcon] = useState('⭐')
+  const [icon, setIcon] = useState('⭐'), example = useExample('areas')
   const submit = (e: FormEvent) => {
     e.preventDefault()
     if (!name.trim()) return
@@ -49,7 +50,7 @@ function Areas() {
       <ul className="areas">{areas.map(a => <AreaRow key={a.id} area={a} />)}</ul>
       <form className="areas-new" onSubmit={submit}>
         <EmojiPicker value={icon} onPick={setIcon} label="Icon of the new area" />
-        <input className="text" aria-label="New area" placeholder="Family" value={name} maxLength={30} onChange={e => setName(e.target.value)} />
+        <input className="text" aria-label="New area" placeholder={example} value={name} maxLength={30} onChange={e => setName(e.target.value)} />
         <button className="primary">Add area</button>
       </form>
     </section>
@@ -96,7 +97,8 @@ export function Settings() {
         <Choice label="Theme" value={prefs.theme} onPick={theme => setPrefs({ theme })} options={[['dark', 'Dark'], ['light', 'Light']]} />
         <p className="hint">The day’s progress bar shows</p>
         <Choice label="Progress bar" value={prefs.bar} onPick={bar => setPrefs({ bar })} options={[['all', 'Habits and tasks together'], ['habits', 'Only habits'], ['split', 'One bar for each']]} />
-        <Check on={prefs.sound} onChange={sound => { setPrefs({ sound }); playDone(4) }}>Sounds</Check>
+        <p className="hint">Sounds</p>
+        <Choice label="Sounds" value={prefs.sound} onPick={sound => { setPrefs({ sound }); playDone(4) }} options={[['none', 'None'], ['minimal', 'Minimalist'], ['full', 'Full']]} />
         <Check on={prefs.motion} onChange={motion => setPrefs({ motion })}>Animations</Check>
       </section>
       <section>

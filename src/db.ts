@@ -1,7 +1,7 @@
 import Dexie, { liveQuery, type Table } from 'dexie'
 import {
-  anchorFor, checkMeasure, COLORS, DEFAULT_AREAS, firstWeekday, levelFor, newer, nextStage, openUnder, parseBackup, readable, relinked, replan, ruleNow, ruleOn, setFeed, TABLES, unlinked, VERSION, withRule,
-  type Area, type Checkin, type Data, type Goal, type GoalLog, type Habit, type Image, type Link, type Look, type Moment, type Note, type NoteLink, type Profile, type Rule, type Synced, type TableName, type Task, type Vision,
+  anchorFor, checkMeasure, COLORS, DEFAULT_AREAS, firstWeekday, levelFor, newer, nextStage, openUnder, parseBackup, readable, relinked, replan, templatesFrom, ruleNow, ruleOn, setFeed, TABLES, unlinked, VERSION, withRule,
+  type Area, type Checkin, type Data, type Entry, type Goal, type GoalLog, type Habit, type Image, type Link, type Look, type Moment, type Note, type NoteLink, type Profile, type Rule, type Synced, type TableName, type Task, type Template, type Vision,
 } from './logic'
 import { adoptPrefs, getPrefs } from './prefs'
 
@@ -17,14 +17,18 @@ class Store extends Dexie {
   images!: Table<Image, string>
   profile!: Table<Profile, string>
   notes!: Table<Note, string>
+  templates!: Table<Template, string>
+  entries!: Table<Entry, string>
   constructor() {
     super('yagmi')
     // Data from before version 5 came from early tests. It isn't converted: the app starts empty instead.
     this.version(5).stores({ areas: 'id', habits: 'id', checkins: 'id, habitId', tasks: 'id', goals: 'id', goalLogs: 'id', visions: 'id', images: 'id', profile: 'id', notes: 'id' }).upgrade(async tx => {
-      for (const t of TABLES) await tx.table(t).clear()
+      for (const t of ['areas', 'habits', 'checkins', 'tasks', 'goals', 'goalLogs', 'visions', 'images', 'profile', 'notes']) await tx.table(t).clear()
       await tx.table('areas').bulkAdd(DEFAULT_AREAS)
     })
     this.version(6).stores({ safety: null })
+    // Version 6 of the data, see `upgrade` in logic/backup.ts.
+    this.version(7).stores({ templates: 'id', entries: 'id' }).upgrade(tx => tx.table('notes').toCollection().modify(n => { n.archived ??= null; n.trashed ??= null }))
     this.on('populate', tx => { void tx.table('areas').bulkAdd(DEFAULT_AREAS) })
   }
 }
@@ -48,7 +52,7 @@ function assembler(): (d: Rows) => Data {
   const ids = (rows: Synced[]) => new Set(rows.map(r => r.id))
   // Links to something deleted read as "none", and come back if the deletion is undone.
   const known = (id: string | null, set: Set<string>) => (id && set.has(id) ? id : null)
-  const [a, v, g, h, p, c, t, l, me, n] = Array.from({ length: 10 }, keep)
+  const [a, v, g, h, p, c, t, l, me, n, m, e] = Array.from({ length: 12 }, keep)
   return d => {
     const areas = a([d.areas], () => alive(d.areas).sort(byOrder)), A = () => ids(areas)
     const visions = v([d.visions, areas], () => { const all = A(); return alive(d.visions).sort(byOrder).map(x => ({ ...x, areaId: known(x.areaId, all) })) })
@@ -61,6 +65,12 @@ function assembler(): (d: Rows) => Data {
       tasks: t([d.tasks, areas, visions, goals], () => { const tasks = alive(d.tasks).sort((x, y) => x.createdAt - y.createdAt), P = ids(tasks.filter(x => x.isProject)), link = linked(); return tasks.map(x => ({ ...link(x), projectId: known(x.projectId, P) })) }),
       goalLogs: l([d.goalLogs, goals], () => { const G = ids(goals); return alive(d.goalLogs).filter(x => G.has(x.goalId)) }),
       profile: me([d.profile], () => d.profile.find(x => !x.deleted) ?? null), notes: n([d.notes], () => alive(d.notes).sort((x, y) => Number(y.pinned) - Number(x.pinned) || y.editedAt - x.editedAt)),
+      templates: m([d.templates], () => templatesFrom(d.templates)),
+      entries: e([d.entries, d.templates], () => {
+        // An entry always has the icon and the colour its template has now, even if that one was deleted.
+        const looks = new Map([...d.templates, ...templatesFrom(d.templates)].map(x => [x.id, x]))
+        return alive(d.entries).map(x => { const t = looks.get(x.templateId); return t ? { ...x, icon: t.icon, color: t.color } : x }).sort((x, y) => y.day.localeCompare(x.day) || y.createdAt - x.createdAt)
+      }),
     }
   }
 }
@@ -115,6 +125,7 @@ export async function saveHabit(old: Habit | null, f: HabitFields, today: string
   return db.habits.add({ ...rest, id: newId(), ...stamp(), order, createdDay: today, endDay: null, rules: [{ ...rule, from: today }], feeds })
 }
 export const editHabit = edit(db.habits)
+/** A deleted habit stays in the history, and its notes go to the archive with it. */
 export const deleteHabit = (h: Habit, today: string) => editHabit(h.id, { deleted: true, endDay: today, feeds: setFeed(h.feeds, null, today) })
 export const restoreHabit = (h: Habit) => editHabit(h.id, { deleted: false, endDay: null, feeds: h.feeds })
 /** Saves the order of all habits, plus whatever else changed for the one that was moved. */
@@ -158,7 +169,14 @@ export async function addStep(project: Task, title: string) {
   await addTask({ title, projectId: project.id })
 }
 /** Deletes tasks, or brings them back. */
-export const setDeleted = (ids: string[], deleted: boolean) => db.transaction('rw', db.tasks, async () => { for (const id of ids) await edit(db.tasks)(id, { deleted }) })
+/** Notes go to the trash with what they belong to, and come back with it. */
+async function takeNotes(ids: string[], deleted: boolean) {
+  const all = await db.notes.filter(n => !!n.link && ids.includes(n.link.id) && !n.deleted).toArray(), now = Date.now()
+  for (const n of all) if (deleted ? n.trashed === null : n.trashed !== null && now - n.trashed < 60_000) await edit(db.notes)(n.id, { trashed: deleted ? now : null })
+}
+export const setDeleted = (ids: string[], deleted: boolean) => db.transaction('rw', db.tasks, db.notes, async () => { for (const id of ids) await edit(db.tasks)(id, { deleted }); await takeNotes(ids, deleted) })
+/** Deletes a goal or a vision, or takes that back. */
+export const dropItem = (table: 'goals' | 'visions', id: string, deleted: boolean) => db.transaction('rw', db[table], db.notes, async () => { await db.table(table).update(id, { deleted, updatedAt: Date.now() }); await takeNotes([id], deleted) })
 /** Saves the steps of a project as they were left in its form: renamed, added or taken out. */
 export const saveSteps = (projectId: string, old: Task[], steps: { id: string | null; title: string }[]) =>
   db.transaction('rw', db.tasks, async () => {
@@ -231,24 +249,43 @@ export const editArea = edit(db.areas)
 
 // ---- Notes ----
 
+const blankNote = (text: string, link: NoteLink | null): Note => { const now = Date.now(); return { id: newId(), text, pinned: false, createdAt: now, editedAt: now, link, archived: null, trashed: null, ...stamp() } }
 export function addNote(): string {
-  const id = newId(), now = Date.now()
-  void db.notes.add({ id, text: '', pinned: false, createdAt: now, editedAt: now, link: null, ...stamp() })
-  return id
+  const n = blankNote('', null)
+  void db.notes.add(n)
+  return n.id
 }
 export const writeNote = (id: string, text: string) => edit(db.notes)(id, { text, editedAt: Date.now() })
 export const pinNote = (n: Note) => edit(db.notes)(n.id, { pinned: !n.pinned })
-export const deleteNote = (id: string, deleted = true) => edit(db.notes)(id, { deleted })
+export const archiveNote = (id: string, archived: boolean) => edit(db.notes)(id, { archived })
+export const trashNote = (id: string, trashed = true) => edit(db.notes)(id, { trashed: trashed ? Date.now() : null })
+/** Gone for good. Only an empty marker stays, so that another computer learns about it. */
+const erase = (ids: string[]) => db.transaction('rw', db.notes, async () => { for (const id of ids) await edit(db.notes)(id, { deleted: true, text: '' }) })
+export const eraseNotes = (notes: Note[]) => erase(notes.map(n => n.id))
+export const TRASH_DAYS = 30
+export const emptyOldTrash = async () => {
+  const before = Date.now() - TRASH_DAYS * 864e5, old = await db.notes.filter(n => !n.deleted && typeof n.trashed === 'number' && n.trashed < before).primaryKeys()
+  if (old.length) await erase(old)
+}
 /** A note that was never written leaves no trace. */
 export const discardNote = (id: string) => db.notes.delete(id)
-/** Writes the note that belongs to something. Without text there is no note. */
-export const attachNote = (link: NoteLink, text: string) =>
-  db.transaction('rw', db.notes, async () => {
-    const id = `note:${link.id}`, old = await db.notes.get(id), now = Date.now(), clean = text.trimEnd()
-    if (!old && !clean.trim()) return
-    if (old && !old.deleted && old.text === clean) return
-    await db.notes.put({ id, pinned: false, createdAt: now, ...old, link, text: clean, editedAt: now, ...stamp(), deleted: !clean.trim() })
-  })
+/** Writes a note on something: a new one without `id`. Left without text, it goes. */
+export async function attachNote(link: NoteLink, text: string, id: string | null = null) {
+  const clean = text.trimEnd()
+  if (id) await (clean.trim() ? writeNote(id, clean) : edit(db.notes)(id, { deleted: true, text: '' }))
+  else if (clean.trim()) await db.notes.add(blankNote(clean, link))
+}
+
+// ---- Journal ----
+
+/** Saves an entry as it is. One without an answer that isn't complete either was only looked at, and goes. */
+export const saveEntry = (e: Entry) => db.entries.put({ ...e, ...stamp() })
+export const deleteEntry = (e: Entry, deleted = true) => db.entries.update(e.id, { deleted, updatedAt: Date.now() })
+export const saveTemplate = (t: Template) => db.templates.put({ ...t, ...stamp() })
+export const newTemplateId = newId
+export const deleteTemplate = (t: Template, deleted = true) => db.templates.put({ ...t, updatedAt: Date.now(), deleted })
+/** Back to how it came with the app. */
+export const resetTemplate = (id: string) => db.templates.delete(id)
 
 // ---- Backup ----
 

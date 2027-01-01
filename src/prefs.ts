@@ -1,26 +1,25 @@
 import { useSyncExternalStore } from 'react'
 import { desk } from './desktop'
-import { PLAIN, readQuery, READY, setCalendar, type ListKind, type Query, type SavedView, type TaskSort } from './logic'
+import { NOTE_KINDS, PLAIN, readQuery, READY, setCalendar, type ListKind, type NoteKind, type Query, type SavedView, type TaskSort } from './logic'
 
 // How the app looks and behaves on this device. Kept outside the database so that it is known before the first paint.
 export type BarMode = 'all' | 'habits' | 'split'
 export type CalendarView = 'day' | 'week' | 'month' | 'quarter'
-export const PAGES = ['today', 'dashboard', 'projects', 'tasks', 'calendar', 'vision', 'goals', 'habits', 'notes', 'settings'] as const
+export const PAGES = ['today', 'dashboard', 'projects', 'tasks', 'calendar', 'vision', 'goals', 'habits', 'notes', 'journal', 'settings'] as const
 export type Page = (typeof PAGES)[number]
 export interface MenuGroup { id: string; name: string; pages: Page[] }
 /** Pages and groups of pages, in order. Settings has its own button, so it isn't part of this. */
 export interface Menu { items: (Page | MenuGroup)[]; names: Partial<Record<Page, string>>; hidden: Page[] }
 export const MENU: Menu = {
-  items: ['today', 'dashboard', { id: 'activity', name: 'Activity', pages: ['projects', 'tasks', 'calendar'] }, { id: 'structure', name: 'Structure', pages: ['vision', 'goals', 'habits'] }, { id: 'tools', name: 'Tools', pages: ['notes'] }],
+  items: ['today', 'dashboard', { id: 'activity', name: 'Activity', pages: ['projects', 'tasks', 'calendar'] }, { id: 'structure', name: 'Structure', pages: ['vision', 'goals', 'habits'] }, { id: 'tools', name: 'Tools', pages: ['notes', 'journal'] }],
   names: {}, hidden: [],
 }
 export const COLUMNS = ['due', 'priority', 'area', 'vision', 'goal', 'project'] as const
 export type Column = (typeof COLUMNS)[number]
 /** `query` is what a list shows now, `view` the saved view it started from, and `all` how the plain list is sorted and grouped. */
 export interface ListPrefs { view: string | null; query: Query; all: Query; views: SavedView[] }
-export const NOTE_KINDS = ['tasks', 'projects', 'goals', 'habits'] as const
-export type NoteKind = (typeof NOTE_KINDS)[number]
 
+export type Sound = 'none' | 'minimal' | 'full'
 export interface Prefs {
   theme: 'dark' | 'light'
   weekStart: 0 | 1
@@ -29,7 +28,8 @@ export interface Prefs {
   from: number
   to: number
   bar: BarMode
-  sound: boolean
+  /** Nothing, only for what is done, or for everything. */
+  sound: Sound
   motion: boolean
   sort: TaskSort
   view: CalendarView
@@ -39,17 +39,20 @@ export interface Prefs {
   welcomed: boolean
   lists: Record<ListKind, ListPrefs>
   columns: Column[]
-  /** Whose notes the Notes page shows besides its own. */
+  /** Which notes the Notes page shows. */
   notes: NoteKind[]
+  /** Is the list next to an open note? */
+  noteList: boolean
 }
 const DEFAULTS: Prefs = {
-  theme: 'dark', weekStart: 1, hours: 24, from: 0, to: 1440, bar: 'all', sound: true, motion: true, sort: 'due', view: 'week', split: 'side',
-  palette: [], menu: MENU, welcomed: false, lists: {} as Prefs['lists'], columns: ['due', 'priority', 'area', 'project'], notes: [],
+  theme: 'dark', weekStart: 1, hours: 24, from: 0, to: 1440, bar: 'all', sound: 'full', motion: true, sort: 'due', view: 'week', split: 'side',
+  palette: [], menu: MENU, welcomed: false, lists: {} as Prefs['lists'], columns: ['due', 'priority', 'area', 'project'], notes: ['own'], noteList: true,
 }
 
 const KEY = 'yagmi-prefs'
 type Loose = Record<string, unknown>
 const loose = (v: unknown): Loose => (typeof v === 'object' && v ? (v as Loose) : {})
+const TOOLS: Page[] = ['notes', 'journal']
 /** Reads a menu. Every page ends up in it exactly once, new ones too. */
 export function readMenu(raw: unknown): Menu {
   const m = loose(raw), names = loose(m.names), hidden = Array.isArray(m.hidden) ? (m.hidden as unknown[]) : [], seen = new Set<unknown>(['settings'])
@@ -58,7 +61,7 @@ export function readMenu(raw: unknown): Menu {
   if (!list.length) return MENU
   const items: Menu['items'] = list.flatMap((x): Menu['items'] => (typeof x === 'string' ? pages([x]) : loose(x).id ? [{ id: String(loose(x).id), name: String(loose(x).name ?? ''), pages: pages(loose(x).pages) }] : []))
   // Pages that are new come last.
-  const missing: Page[] = PAGES.filter(p => !seen.has(p)), tools = missing.filter(p => p === 'notes'), rest = missing.filter(p => p !== 'notes'), home = items.find((x): x is MenuGroup => typeof x !== 'string' && x.id === 'tools')
+  const missing: Page[] = PAGES.filter(p => !seen.has(p)), tools = missing.filter(p => TOOLS.includes(p)), rest = missing.filter(p => !TOOLS.includes(p)), home = items.find((x): x is MenuGroup => typeof x !== 'string' && x.id === 'tools')
   if (home) home.pages.push(...tools)
   else if (tools.length) items.push({ id: 'tools', name: 'Tools', pages: tools })
   return { items: [...items, ...rest], names: Object.fromEntries(PAGES.flatMap(p => (typeof names[p] === 'string' ? [[p, names[p]]] : []))), hidden: PAGES.filter(p => p !== 'today' && (hidden.includes(p))) }
@@ -72,7 +75,7 @@ function readLists(r: Loose): Prefs['lists'] {
     const views = Array.isArray(l.views) ? l.views.filter(v => loose(v).id).map(v => ({ ...readQuery(kind, v), id: String(v.id), name: String(v.name ?? '') || 'View' })) : READY[kind]
     return { all, views, query: l.query ? readQuery(kind, l.query) : all, view: views.some(v => v.id === l.view) ? String(l.view) : null }
   }
-  return { tasks: one('tasks'), projects: one('projects'), goals: one('goals'), habits: one('habits') }
+  return { tasks: one('tasks'), projects: one('projects'), goals: one('goals'), habits: one('habits'), journal: one('journal') }
 }
 /** Keeps only what has the right shape, so that an old or edited copy can't break the app. */
 export function clean(raw: unknown): Prefs {
@@ -83,8 +86,12 @@ export function clean(raw: unknown): Prefs {
   p.lists = readLists(r)
   p.columns = Array.isArray(r.columns) ? COLUMNS.filter(c => (r.columns as unknown[]).includes(c)) : DEFAULTS.columns
   p.notes = p.notes.filter(k => NOTE_KINDS.includes(k))
+  // Before there was a filter, one's own notes were always shown.
+  if (!('noteList' in r) && !p.notes.includes('own')) p.notes = ['own', ...p.notes]
   p.palette = p.palette.filter(c => /^#[0-9a-f]{6}$/i.test(c))
   if (p.theme !== 'light') p.theme = 'dark'
+  if (r.sound === false) p.sound = 'none'
+  if (!['none', 'minimal', 'full'].includes(p.sound)) p.sound = 'full'
   if (p.weekStart !== 0) p.weekStart = 1
   if (p.hours !== 12) p.hours = 24
   if (!(p.from >= 0 && p.to <= 1440 && p.to - p.from >= 60)) { p.from = 0; p.to = 1440 }

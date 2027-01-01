@@ -3,16 +3,18 @@ import { openUnder } from './logic'
 import { useApp, type Kind, type Preset, type Table } from './app-context'
 import { FurtherForm, GoalForm } from './GoalForm'
 import { HabitForm } from './HabitForm'
+import { JournalWindow, type JournalWin } from './JournalWindows'
 import { TaskForm } from './TaskForm'
 import { ViewWindow } from './View'
 import { VisionForm } from './Vision'
 
-export type Win = { mode: 'view'; table: Table; id: string; moving: boolean } | { mode: 'edit' | 'further'; table: Table; id: string } | { mode: 'new'; kind: Kind; preset: Preset }
+export type Win = { mode: 'view'; table: Table; id: string; moving: boolean } | { mode: 'edit' | 'further'; table: Table; id: string } | { mode: 'new'; kind: Kind; preset: Preset } | { mode: 'journal'; w: JournalWin }
 
 /** The window on top of the page. Going from one item to a linked one keeps the way back. */
 export function Windows({ stack, close }: { stack: Win[]; close: () => void }) {
   const { data } = useApp(), w = stack.at(-1)
   if (!w) return null
+  if (w.mode === 'journal') return <JournalWindow key={`${stack.length}${JSON.stringify(w.w)}`} w={w.w} />
   const key = `${stack.length}${w.mode}${'id' in w ? w.id : w.kind}${w.mode === 'view' && w.moving}`
   if (w.mode === 'view') return <ViewWindow key={key} table={w.table} id={w.id} moving={w.moving} deeper={stack.length > 1} close={close} />
   const id = w.mode === 'new' ? null : w.id, preset = w.mode === 'new' ? w.preset : {}, kind: Kind = w.mode === 'new' ? w.kind : w.table, find = <T extends { id: string }>(l: T[]) => l.find(x => x.id === id) ?? null

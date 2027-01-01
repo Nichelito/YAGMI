@@ -10,6 +10,7 @@ contextBridge.exposeInMainWorld('yagmi', {
   write: (vault, table, text) => ask('write', vault, table, text),
   savePicture: (vault, id, data) => ask('picture', vault, id, data),
   saveSettings: (vault, text) => ask('settings', vault, text),
+  writeTexts: (vault, folder, files) => ask('texts', vault, folder, files),
   changes: () => ask('changes'),
   listCopies: () => ask('copies'),
   goBack: name => ask('go back', name),
@@ -22,6 +23,8 @@ contextBridge.exposeInMainWorld('yagmi', {
   showFolder: () => ask('show folder'),
   lookForUpdate: () => ask('look for update'),
   download: () => ask('download'),
+  install: () => ask('install'),
+  onProgress: on('progress'),
   onUpdate: on('update'),
   /** Before closing, everything still has to be saved. Answers whether that worked. */
   onClose: save => { ipcRenderer.on('closing', async () => { let ok = false; try { ok = await save() } finally { ipcRenderer.send('closed', ok) } }) },

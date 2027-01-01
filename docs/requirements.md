@@ -19,27 +19,26 @@ Each screen has one job.
 
 | Where | Screen | What it is for |
 |---|---|---|
-| | Today | Any day: habits as lines, tasks, the frog (the one thing of the day), the progress bar, momentum, the week and the month |
-| | Dashboard | What needs attention, balance between areas, momentum, days on fire, activity |
+| | Today | Any day: a greeting, the Day Score, habits as lines, tasks, the frog (the one thing of the day), the progress bar, momentum, the week and the month |
+| | Dashboard | What needs attention, balance between areas, momentum, days on fire, the Day Score of the last 3 months, activity |
 | Activity | Projects | Tasks that hold steps, and persistent lists that never finish. A card shows the three open tasks that come first, and how many more there are |
 | Activity | Tasks | Every task in one list, in columns you choose. Press a column name to sort |
 | Activity | Calendar | Inbox, then day, week, month or the next three months. Drag tasks to a day or an hour |
 | Structure | Vision | The life statement, and dreams with a picture and a story |
 | Structure | Goals | A number to reach by a date. Complete it, or go further with a next stage |
 | Structure | Habits | Add, arrange, fill in past days, streaks, totals and graphs |
-| Tools | Notes | Your own notes, last changed first, pinned ones on top. Tick a box to also see those of tasks, projects, goals or habits |
+| Tools | Notes | Your own notes, last changed first, pinned ones on top. Simple formatting. The filter also shows those of tasks, projects, goals, habits or visions, the archive and the trash |
+| Tools | Journal | Entries that answer the questions of a template. Two earlier sentences on top, squares for the last 18 weeks, and a list to filter, sort, group and search |
 | Top right | Settings | Name, theme, dates and times, areas, colours, menu, backup |
 
-Across the app: a press opens an item and shows what it is linked to, a right-click (or holding, on a phone) edits it. Projects, Tasks, Goals and Habits share one bar to filter, sort, group and save views. Dark and light theme, emoji with search, sound and animation that can be turned off, works offline after the first visit.
+Across the app: a press opens an item and shows what it is linked to, a right-click (or holding, on a phone) edits it. Projects, Tasks, Goals, Habits and Journal share one bar to filter, sort, group and save views. Dark and light theme, emoji with search, sound in three levels, animation that can be turned off, works offline after the first visit.
 
 ## Later
 
 The order of work is in [handoff.md](handoff.md).
 
 - **Encryption** of the space, first with a passphrase on the device, later perhaps with a hosted sync. Turning it on must not mean starting over
-- **Quick journal:** rate the day, a note, three wins or lessons
 - **Timers**, under Tools: countdown, stopwatch, intervals (Pomodoro, Tabata, box breathing, your own)
-- **Notes:** a simple formatting toolbar, `.md` files, several notes on one item
 - **Achievements**
 - Android, then sync between devices, then other users
 
@@ -63,12 +62,20 @@ The order of work is in [handoff.md](handoff.md).
 - **Going further** keeps the same goal and adds a stage. The card shows the last one reached, the window shows all of them on a graph.
 - **Completing a goal or vision with open items** asks first. Completed anyway, those items lose the link and keep their colour and area. Completed things leave the filters and rest in a closed list.
 - **Views:** groups of rules joined by "or where", rules in a group joined by "and". Today follows the sorting and grouping of Habits, not its filters. An own order can only be dragged while sorting by it. Dragging to another group changes what that group stands for.
-- **Notes** are records of their own, linked to at most one item, one per item for now. The first line is the title, and has a field of its own. Pinning doesn't count as a change.
+- **Notes** are records of their own, linked to at most one item. An item can have several. The first line is the title, and has a field of its own. Title, bold, italic, lists, checklists and links, nothing more: no folders, tags, pictures or links between notes. Pinning and archiving don't count as a change.
+- **Archive and trash:** notes on something finished, reached, achieved or ended go to the archive by themselves, and come back when it is reopened. Archiving and putting back also work by hand, and then that counts. Deleted notes, and notes on something deleted, stay in the trash for 30 days.
+- **Journal:** one entry of each type for a day, today or earlier. Entries sort by the day they are about. Left click reads, right-click edits. An entry can only be completed when its mandatory fields are filled. Until then it is saved and marked incomplete. An entry without a word isn't kept, unless it was completed.
+- **Templates** have a title, and if wanted a subtitle and a description, then at least one question with at least one field, text or number. Changing one never touches entries that exist, except for emoji and colour.
+- **Day Score:** 1 to 5, shown as five emojis that change every day. Before 17:00 Today only offers it, from then on it asks. Afterwards come Wins and Gratitude, with one note, three notes, then a whole run. Any day with a score counts on the Dashboard, and days without one are left out.
+- **Quotes from oneself:** on top of the journal, one sentence from earlier Wins and one from earlier Gratitude. Complete entries only. They change when the app starts and every two hours.
+- **Today's title** is a random sentence with the user's name, the same until the app starts again or a new day begins.
+- **Sounds:** none, minimalist (only for what gets done) or full (also quiet ones for menus, buttons, opening, dragging and deleting). Full is the standard.
+- **Anything that deletes is red.** Examples in name fields change every time, and don't repeat until all were shown.
 - **Overdue tasks** move along to today. The days they were left open are remembered, so past days stay honest.
 - **Balance wheel:** the share of planned habits kept in each area over the last 30 days. Nice-tos can add up to 10 points.
 - **Crescendo:** ticks close together each play the next note. After a pause, the day's climb is replayed up to the new note.
 - **Pictures** are kept inside the app, shrunk to a light JPG. A small animated GIF stays as it is.
-- **On Linux, everything is in a vault:** a folder the user chooses, with files anyone can read. Every change is saved there right away, settings included. There can be several vaults, and they never mix. Before the first change of a day, the app keeps a dated copy to go back to.
+- **On Linux, everything is in a vault:** a folder the user chooses, with files anyone can read. Every change is saved there right away, settings included. Notes and journal are in there as text files too, to read and keep without the app. There can be several vaults, and they never mix. Before the first change of a day, the app keeps a dated copy to go back to.
 - **When something goes wrong, the app says so, briefly, and only then:** a save that failed (what was typed stays), an entry that can't be read (left out, not deleted), a page that can't be shown (the rest goes on working), a new version while the app is open. Going back with unsaved words asks first.
 - **On a phone, the main thing comes first:** habits before their charts, the day before the inbox.
 - **Data from before version 5** came from early tests and isn't read any more. From then on, everything entered survives every update.

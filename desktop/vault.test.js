@@ -2,10 +2,10 @@ import { mkdtemp, mkdir, readFile, readdir, rename, rm, writeFile } from 'node:f
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { beforeEach, expect, it } from 'vitest'
-import { parseBackup, TABLES as APP_TABLES, VERSION as APP_VERSION } from '../src/logic'
+import { parseBackup, TABLES as APP_TABLES, upgrade as appUpgrade, VERSION as APP_VERSION } from '../src/logic'
 import vaults from './vault.cjs'
 
-const { Vault, TABLES, VERSION } = vaults
+const { Vault, TABLES, upgrade, VERSION } = vaults
 const DOT = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
 const row = (id, updatedAt = 1, over = {}) => ({ id, updatedAt, deleted: false, name: id, ...over }), text = rows => JSON.stringify(rows)
 let home, dir, time
@@ -15,6 +15,7 @@ const again = async () => { const v = new Vault(dir, now); return { v, ...(await
 beforeEach(async () => { home = await mkdtemp(path.join(tmpdir(), 'vault-')); dir = path.join(home, 'My life'); time = new Date(2026, 11, 31, 10).getTime() })
 
 it('knows the same data as the app', () => { expect([...TABLES].sort()).toEqual([...APP_TABLES].sort()); expect(VERSION).toBe(APP_VERSION) })
+it('brings old data up to date the same way as the app', () => { const old = () => ({ notes: [{ id: 'n', text: 'x' }], tasks: [{ id: 't' }] }); expect(upgrade(5, old())).toMatchObject(appUpgrade(5, old())) })
 it('gives back what was put in, in files that can be read', async () => {
   const v = await make({ tasks: [row('a')], images: [{ id: 'pic', updatedAt: 1, deleted: false, data: DOT }] })
   await v.write('tasks', text([row('a'), row('é "b"')]))
@@ -117,4 +118,36 @@ it('saves many changes at once in order', async () => {
   await Promise.all(Array.from({ length: 30 }, (_, i) => v.write('tasks', text(Array.from({ length: i + 1 }, (_, k) => row(`t${k}`))))))
   expect((await again()).tables.tasks).toHaveLength(30)
   expect((await readdir(path.join(dir, 'data'))).filter(f => f.endsWith('.saving'))).toEqual([])
+})
+it('opens a vault from before the journal, after keeping a copy of it', async () => {
+  const v = await make({ notes: [row('n', 1, { text: 'Hello', pinned: false, createdAt: 1, editedAt: 1, link: null })], tasks: [row('a')] })
+  const about = path.join(dir, 'yagmi.json')
+  await writeFile(about, (await readFile(about, 'utf8')).replace(/"version": ?6/, '"version": 5'))
+  for (const t of ['templates', 'entries']) await rm(path.join(dir, 'data', `${t}.json`), { force: true })
+  const { tables } = await again()
+  expect([tables.notes[0], tables.tasks[0].id, tables.templates, tables.entries]).toMatchObject([{ text: 'Hello', archived: null, trashed: null }, 'a', [], []])
+  expect(JSON.parse(await readFile(about, 'utf8')).version).toBe(6)
+  const copy = (await v.copies()).find(c => c.includes('before version 6')), kept = JSON.parse(await readFile(path.join(dir, 'copies', `${copy}.json`), 'utf8'))
+  expect([kept.version, kept.notes[0].text]).toEqual([5, 'Hello'])
+  // And the way back to that copy.
+  const now2 = await again(); await now2.v.write('notes', text([])); await now2.v.goBack(copy)
+  expect((await again()).tables.notes[0]).toMatchObject({ text: 'Hello', archived: null })
+})
+it('writes notes and journal as text files, and never touches files of others', async () => {
+  const v = await make(), at = (...f) => path.join(dir, ...f), read = f => readFile(at(f), 'utf8')
+  await v.writeTexts('notes', { 'A.md': 'one', 'Archive/B.md': 'two' })
+  await v.writeTexts('journal', { '20260305-Wins.md': 'w' })
+  expect([await read('notes/A.md'), await read('notes/Archive/B.md'), await read('journal/20260305-Wins.md')]).toEqual(['one', 'two', 'w'])
+  await writeFile(at('notes', 'mine.md'), 'my own')
+  await writeFile(at('notes', 'A.md'), 'changed by hand')
+  await v.writeTexts('notes', { 'A.md': 'three' })
+  const names = (await readdir(at('notes'))).sort()
+  expect([await read('notes/A.md'), await read('notes/mine.md'), names.length, (await readdir(at('notes', 'Archive'))).length]).toEqual(['three', 'my own', 4, 0])
+  expect(await read(`notes/${names.find(n => n.includes('changed elsewhere'))}`)).toBe('changed by hand')
+  // Also after starting again, a file that isn't needed any more goes, unless it was changed.
+  await writeFile(at('journal', '20260305-Wins.md'), 'more')
+  const { v: w } = await again(); await w.writeTexts('notes', {}); await w.writeTexts('journal', {})
+  expect([(await readdir(at('notes'))).includes('A.md'), await read('journal/20260305-Wins.md')]).toEqual([false, 'more'])
+  for (const bad of ['../x.md', 'x.txt', '.md', 'Archive/../../x.md']) await expect(w.writeTexts('notes', { [bad]: 'x' })).rejects.toBeTruthy()
+  await expect(w.writeTexts('data', { 'x.md': 'x' })).rejects.toBeTruthy()
 })

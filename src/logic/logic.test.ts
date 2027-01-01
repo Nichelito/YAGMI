@@ -3,7 +3,8 @@ import {
   activity, addDays, anchorFor, areaScores, attention, clock, columns, dateSpan, daySummary, DEFAULT_AREAS, fedBy, fireDays, goalState, GREY, habitRate, isSlot, levelFor, longDate, lookOf,
   momentum, nameDay, newer, ownOf, parseBackup, parseTime, readable, placed, quarterFrom, range, replan, ruleOn, setCalendar, setFeed, standing, streak, tasksOn, toggled, total, trendOf, visionOf, weekNumber, weekOf, withRule,
   chooseFrog, feedsNow, firstUp, isFrog, groupChange, unlinked, relinked, conditions, frogDone, frogOf, goalSeries, grouped, matches, nextStage, openUnder, PLAIN, READY, readQuery, sorted, valuesOf,
-  type Checkin, type Condition, type Data, type Every, type Goal, type GoalLog, type Habit, type Level, type Measure, type Rule, type Task, type Vision,
+  ANALOG, BUILT_IN, canComplete, draftOf, isBlank, isComplete, journalFiles, noteFiles, noteLines, openFields, ownerOf, placeOf, plainText, quotes, SCORE, scoreEmojis, scores, smooth, templatesFrom, VERSION, WINS,
+  type Checkin, type Condition, type Data, type Entry, type Every, type Goal, type GoalLog, type Habit, type Level, type Measure, type Rule, type Task, type Vision,
 } from '.'
 
 const ALL = [0, 1, 2, 3, 4, 5, 6], stamp = { updatedAt: 1, deleted: false }
@@ -24,7 +25,7 @@ const goal = (over: Partial<Goal> = {}): Goal => ({
   id: 'g', name: 'Pages', visionId: null, override: false, icon: '', color: '', areaId: null, unit: 'pages', from: 0, target: 1000, createdDay: '2026-03-01', due: '2026-06-09', doneDay: null, doneValue: null, stages: [], ...stamp, ...over,
 })
 const log = (day: string, value: number, fed = 0): GoalLog => ({ id: `g:${day}`, goalId: 'g', day, value, fed, ...stamp })
-const data = (over: Partial<Data> = {}): Data => ({ areas: DEFAULT_AREAS, visions: [], habits: [], pastHabits: [], checkins: [], tasks: [], goals: [], goalLogs: [], profile: null, notes: [], ...over })
+const data = (over: Partial<Data> = {}): Data => ({ areas: DEFAULT_AREAS, visions: [], habits: [], pastHabits: [], checkins: [], tasks: [], goals: [], goalLogs: [], profile: null, notes: [], templates: [], entries: [], ...over })
 const sets: Measure = { unit: 'sets', target: 12, levels: { min: 6, bonus: 15 }, per: 'time' }
 const last = (h: Habit[], c: Checkin[], today: string) => momentum(h, c, today).at(-1)!.value
 const tenDays = range('2026-03-01', '2026-03-10').map(d => tick(d))
@@ -419,10 +420,77 @@ it('merging keeps the latest edit', () => {
   expect(newer([r('a', 5), r('b', 5)], [r('a', 4), r('b', 6), r('c', 1)]).map(x => x.id)).toEqual(['b', 'c'])
 })
 
+const entry = (over: Partial<Entry> = {}): Entry => ({ ...draftOf(BUILT_IN[0], D(5), 1), answers: { score: 4 }, done: true, ...over })
+const of = (id: string) => BUILT_IN.find(t => t.id === id)!
+describe('journal', () => {
+  it('lets an entry be completed once its mandatory fields are filled', () => {
+    const e = draftOf(of('scan'), D(5), 1)
+    expect([isBlank(e), canComplete(e), e.questions.map(q => openFields(q, e).length)]).toEqual([true, false, [0, 1, 1, 1, 1, 1, 1]])
+    const answers = Object.fromEntries(e.questions.slice(1).flatMap(q => q.fields.map(f => [f.id, f.kind === 'number' ? 8 : 'x'])))
+    expect([canComplete({ ...e, answers }), isComplete({ ...e, answers }), isComplete({ ...e, answers, done: true }), isComplete({ ...e, answers: { ...answers, q2a: ' ' }, done: true })]).toEqual([true, false, true, false])
+    // Wins needs one, and paper needs nothing.
+    expect([canComplete({ ...draftOf(of(WINS), D(5), 1), answers: { win1: 'a' } }), isComplete({ ...draftOf(of(ANALOG), D(5), 1), done: true })]).toEqual([true, true])
+  })
+  it('keeps the templates it relies on, hides the others, and shows one’s own after them', () => {
+    const mine = { ...of('free'), id: 'mine', name: 'Mine', createdAt: 5, order: 20, updatedAt: 5 }
+    const all = templatesFrom([{ ...of(SCORE), icon: '🔥', questions: [], deleted: true, updatedAt: 9 }, { ...of('dream'), hidden: true, name: 'Night' }, mine, { ...mine, id: 'gone', deleted: true }])
+    expect(all.map(t => t.id)).toEqual([...BUILT_IN.map(t => t.id), 'mine'])
+    expect([all[0].icon, all[0].questions, all.find(t => t.id === 'dream')]).toMatchObject(['🔥', of(SCORE).questions, { hidden: true, name: 'Night' }])
+    expect(new Set(BUILT_IN.map(t => t.name)).size).toBe(BUILT_IN.length)
+  })
+  it('brings back earlier sentences, from complete entries only', () => {
+    const win = (day: string, answers: Entry['answers'], done = true) => ({ ...draftOf(of(WINS), day, 1), answers, done })
+    const d = data({ entries: [win(D(1), { win1: 'I did it', win3: ' And\nmore ' }), win(D(2), { win2: 'not the first' }), win(D(3), { win1: 'open' }, false), win(D(9), { win1: 'today' })] })
+    const seen = new Set(Array.from({ length: 200 }, (_, i) => quotes(d, D(9), i)).flatMap(q => q.map(x => `${x.day} ${x.text}`)))
+    expect([...seen].sort()).toEqual([`${D(1)} And more`, `${D(1)} I did it`])
+    expect(quotes(d, D(9), 7)).toEqual(quotes(d, D(9), 7))
+  })
+  it('gives every day five faces, and draws a line that skips days without a score', () => {
+    expect([scoreEmojis(D(1)).length, scoreEmojis('2020-01-01').length, scoreEmojis(D(1)) === scoreEmojis(D(8)), scoreEmojis(D(1)) === scoreEmojis(D(2))]).toEqual([5, 5, true, false])
+    expect([...scores(data({ entries: [entry(), entry({ id: 'x', day: D(6), answers: { why: 'no' } }), entry({ id: 'y', day: D(7), answers: { score: 2 }, done: false })] }))]).toEqual([[D(5), 4], [D(7), 2]])
+    const line = smooth([{ at: 2, value: 1 }, { at: 20, value: 5 }], 0, 90)
+    expect([line.length, line[0].at, line.at(-1)!.at, line[9].value, line.every((p, i) => !i || p.value >= line[i - 1].value)]).toEqual([19, 2, 20, expect.closeTo(3, 5), true])
+    expect(smooth([{ at: 2, value: 1 }], 0, 90)).toEqual([])
+  })
+  it('makes files any program can read, one name each', () => {
+    const files = journalFiles([entry(), entry({ id: '2', name: 'a/b: "c"', answers: {}, done: false }), entry({ id: '3', name: 'Ab "C"', createdAt: 2 })])
+    expect(Object.keys(files)).toEqual(['20260305-DayScore.md', '20260305-AbC.md', '20260305-AbC 2.md'])
+    expect(files['20260305-DayScore.md']).toContain('# ⭐ Day Score\n\nThursday, March 5 2026\n\n## On a scale of 1 to 5, how would you score your day?\n\n> In a few words')
+    expect([files['20260305-DayScore.md'].includes('\n\n4 / 5\n'), files['20260305-AbC.md'].includes('(incomplete)')]).toEqual([true, true])
+    const note = (text: string, createdAt: number) => ({ id: text, text, pinned: false, createdAt, editedAt: 1, link: null, archived: null, trashed: null, ...stamp })
+    expect(noteFiles([{ note: note('Ideas\n- **one**', 1), archived: false, on: '' }, { note: note('ideas', 2), archived: false, on: '' }, { note: note('../x', 3), archived: true, on: 'On the goal “Pages”' }]))
+      .toEqual({ 'Ideas.md': '# Ideas\n\n- **one**\n', 'ideas 2.md': '# ideas\n\n\n', 'Archive/x.md': '# ../x\n\n_On the goal “Pages”_\n\n\n' })
+  })
+  it('filters, sorts and groups by the day an entry is about', () => {
+    const all = [entry({ id: 'a', day: D(5), createdAt: 9 }), entry({ id: 'b', day: D(9), done: false }), entry({ id: 'c', day: '2026-01-02', templateId: 'gone', name: 'Old one' })], d = data({ entries: all, templates: templatesFrom([]) })
+    expect(sorted('journal', all, PLAIN.journal.sort, d, D(9)).map(e => e.id)).toEqual(['b', 'a', 'c'])
+    expect(all.filter(e => matches('journal', e, { where: [[{ field: 'status', not: false, values: ['incomplete'] }]], sort: [], group: null }, d, D(9))).map(e => e.id)).toEqual(['b'])
+    expect(grouped('journal', all, 'type', d, D(9)).filter(g => g.items.length).map(g => [g.name, g.items.length])).toEqual([['Day Score', 2], ['Old one', 1]])
+    expect(grouped('journal', all, 'month', d, D(9)).map(g => g.items.length)).toEqual([2, 1])
+  })
+})
+describe('notes', () => {
+  it('follow what they belong to into the archive, unless moved by hand', () => {
+    const n = (over: object) => ({ id: 'n', text: 'x', pinned: false, createdAt: 1, editedAt: 1, link: { table: 'tasks' as const, id: 't' }, archived: null, trashed: null, ...stamp, ...over })
+    const where = (d: Data, over: object = {}) => { const note = n(over); return placeOf(note, ownerOf(d, note.link)) }
+    const open = data({ tasks: [task()] }), closed = data({ tasks: [task({ doneDay: D(1) })] })
+    expect([where(open), where(closed), where(closed, { archived: false }), where(open, { archived: true }), where(closed, { trashed: 5 })]).toEqual(['notes', 'archive', 'notes', 'archive', 'trash'])
+    expect([where(data({ pastHabits: [habit({ deleted: true, endDay: D(2) })] }), { link: { table: 'habits', id: 'h' } }), where(data({ goals: [goal({ doneDay: D(2) })] }), { link: { table: 'goals', id: 'g' } }), where(data({ visions: [vision({ doneDay: D(2) })] }), { link: { table: 'visions', id: 'v' } })]).toEqual(['archive', 'archive', 'archive'])
+  })
+  it('show their words without the signs of formatting', () => {
+    expect(plainText('## Big\n\n**bold** and *soft* [site](https://a.b)\n- [ ] milk\n- [x] eggs\n- plain\n5 * 3 * 2 snake_case_name 1 \\* 2 &lt;b&gt;')).toBe('Big\n\nbold and soft site\n☐ milk\n☑ eggs\n• plain\n5 * 3 * 2 snake_case_name 1 * 2 <b>')
+    expect(noteLines('\nTitle\n\n- one\n- two')).toEqual({ title: 'Title', more: '• one • two' })
+  })
+})
+
 describe('backup', () => {
   const file = (version: number, d: object) => JSON.stringify({ app: 'yagmi', version, ...d })
-  const full = () => ({ areas: DEFAULT_AREAS, visions: [vision()], habits: [habit()], checkins: [tick(D(1))], tasks: [task()], goals: [goal()], goalLogs: [log(D(2), 5)], images: [{ id: 'i', data: 'data:image/png;base64,AAAA', ...stamp }], profile: [] as object[], notes: [{ id: 'n', text: 'Hi\nthere', pinned: true, createdAt: 1, editedAt: 2, link: { table: 'habits', id: 'h' }, ...stamp }] })
-  it('reads its own format', () => expect(parseBackup(file(5, full())).tables).toEqual(full()))
+  const full = () => ({ areas: DEFAULT_AREAS, visions: [vision()], habits: [habit()], checkins: [tick(D(1))], tasks: [task()], goals: [goal()], goalLogs: [log(D(2), 5)], images: [{ id: 'i', data: 'data:image/png;base64,AAAA', ...stamp }], profile: [] as object[], notes: [{ id: 'n', text: 'Hi\nthere', pinned: true, createdAt: 1, editedAt: 2, link: { table: 'habits', id: 'h' }, archived: null, trashed: null, ...stamp }], templates: BUILT_IN.slice(0, 1), entries: [entry()] })
+  it('reads its own format', () => expect(parseBackup(file(VERSION, full())).tables).toEqual(full()))
+  it('reads a backup from before the journal', () => {
+    const { templates: _, entries: __, notes, ...before } = full(), old = notes.map(({ archived: _, trashed: __, ...n }) => n)
+    expect(parseBackup(file(5, { ...before, notes: old })).tables).toEqual({ ...full(), templates: [], entries: [] })
+  })
   it('puts the soonest due first, then the most important, then the first added', () => {
     const t = (id: string, x: object) => ({ ...task(), id, day: null, priority: 0, doneDay: null, start: null, ...x }) as Task
     const all = [t('plain', { createdAt: 1 }), t('high', { priority: 3, createdAt: 9 }), t('later', { day: '2026-03-20', priority: 3 }), t('today', { day: '2026-03-10' }), t('today at nine', { day: '2026-03-10', start: 540 }), t('late', { day: '2026-03-01' }), t('second', { createdAt: 2 })]
@@ -431,7 +499,8 @@ describe('backup', () => {
   it('says so when a backup is too old to be read', () => expect(() => parseBackup(file(4, full()))).toThrow('early test version'))
   it('tells entries it can work with from broken ones', () => {
     const f = full()
-    expect((['areas', 'visions', 'habits', 'checkins', 'tasks', 'goals', 'goalLogs', 'images', 'notes'] as const).map(t => readable(t, f[t][0]))).toEqual(Array(9).fill(true))
+    expect((['areas', 'visions', 'habits', 'checkins', 'tasks', 'goals', 'goalLogs', 'images', 'notes', 'templates', 'entries'] as const).map(t => readable(t, f[t][0]))).toEqual(Array(11).fill(true))
+    expect(BUILT_IN.every(t => readable('templates', t))).toBe(true)
     const { stages: _, ...goalBefore } = goal()
     expect([readable('goals', goalBefore), readable('habits', { ...habit(), rules: [] }), readable('tasks', null), readable('tasks', { ...task(), day: '2026-02-30' })]).toEqual([false, false, false, false])
   })

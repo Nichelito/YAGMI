@@ -106,7 +106,9 @@
    "dashboard": true,
    "calendar": true,
    "notes": true,
-   "open": true
+   "journal": true,
+   "open": true,
+   "a letter in an entry": true
   },
   0,
   true,

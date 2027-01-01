@@ -1,9 +1,10 @@
 import { createContext, useContext } from 'react'
 import type { Checkin, Data, Habit, NoteLink, Point, Task } from './logic'
+import type { JournalWin } from './JournalWindows'
 import type { Page } from './prefs'
 
-/** `keep` leaves it there until it is closed. */
-export interface Notice { text: string; undo?: () => void; keep?: boolean }
+/** `keep` leaves it there until it is closed, and `busy` until something else comes. */
+export interface Notice { text: string; undo?: () => void; keep?: boolean; busy?: boolean }
 /** A place on screen to open a panel next to. */
 export interface Spot { left: number; top: number; bottom: number }
 export const spotOf = (el: Element): Spot => { const r = el.getBoundingClientRect(); return { left: r.left, top: r.top, bottom: r.bottom } }
@@ -29,6 +30,8 @@ export interface App {
   create: (kind: Kind, preset?: Preset) => void
   /** Gives a goal its next target. */
   further: (goalId: string) => void
+  /** Opens a window of the journal, or puts it in the place of the one that is open, or of all of them. */
+  journal: (w: JournalWin, instead?: boolean | 'all') => void
   /** Back to the window before, or to the page. */
   back: () => void
   /** Completes a goal or a vision. Asks first when open items would lose their link. */

@@ -5,12 +5,15 @@ import { getPrefs } from './prefs'
 const moving = () => getPrefs().motion && !matchMedia('(prefers-reduced-motion: reduce)').matches
 
 let ctx: AudioContext | undefined
+/** How many sounds were played, so that a press that already has one doesn't get a second. */
+let played = 0
+const silent = () => { played++; return getPrefs().sound === 'none' }
 // Major pentatonic: any order of notes sounds good, and each finished item climbs one step.
 const SCALE = [0, 2, 4, 7, 9]
 const pitch = (step: number) => 261.63 * 2 ** ((SCALE[step % 5] + 12 * Math.floor(step / 5)) / 12)
 
 function pluck(freq: number, at = 0, gain = 0.22, length = 0.5) {
-  if (!getPrefs().sound) return
+  if (silent()) return
   try {
     ctx ??= new AudioContext()
     if (ctx.state === 'suspended') void ctx.resume()
@@ -81,7 +84,7 @@ export function cheer(from: Element, level: Level, delay = 0, own = '') {
 
 /** A drop falling in water: a pure tone that shoots up while it fades. */
 function plop(from: number, to: number, at: number, gain: number, length: number) {
-  if (!getPrefs().sound) return
+  if (silent()) return
   try {
     ctx ??= new AudioContext()
     if (ctx.state === 'suspended') void ctx.resume()
@@ -113,6 +116,61 @@ export function frogRain(from: Element, delay = 0) {
     host.append(el)
     el.animate([{ transform: 'none' }, { transform: `translate(${drift}px, calc(100vh + 6rem)) rotate(${turn}deg)` }], { duration: 1500 + Math.random() * 1300, delay: delay * 1000 + Math.random() * 1100, easing: 'cubic-bezier(.4, .05, .9, .7)', fill: 'both' }).onfinish = () => el.remove()
   }
+}
+
+// ---- The quiet sounds of the app itself: only with full sounds ----
+
+export type Tap = 'menu' | 'press' | 'toggle' | 'create' | 'cancel' | 'open' | 'edit' | 'grab' | 'drop' | 'delete'
+/** From which pitch to which, how loud and how long. Some have a second part. */
+const TAPS: Record<Tap, [from: number, to: number, gain: number, length: number, at?: number][]> = {
+  menu: [[440, 520, 0.05, 0.05]], press: [[560, 520, 0.035, 0.035]], toggle: [[620, 760, 0.04, 0.04]],
+  create: [[523, 540, 0.055, 0.06], [784, 800, 0.05, 0.08, 0.06]], cancel: [[420, 300, 0.05, 0.08]],
+  open: [[380, 620, 0.05, 0.08]], edit: [[520, 540, 0.045, 0.04], [690, 710, 0.045, 0.05, 0.05]],
+  grab: [[260, 390, 0.06, 0.06]], drop: [[330, 190, 0.08, 0.09]], delete: [[250, 110, 0.1, 0.15]],
+}
+let tapped = 0
+export function tap(kind: Tap) {
+  if (getPrefs().sound !== 'full' || Date.now() - tapped < 60) return
+  tapped = Date.now()
+  for (const [from, to, gain, length, at = 0] of TAPS[kind]) plop(from, to, at, gain, length)
+}
+const openNow = () => document.querySelectorAll('dialog[open], .pop').length
+const kindOf = (el: Element): Tap => {
+  if (el.closest('.danger, .danger-quiet, .destroy')) return 'delete'
+  if (el.closest('.top, .menu-list')) return 'menu'
+  if (el.matches('.primary, .add, .first')) return 'create'
+  if (el.matches('input, [aria-pressed]')) return 'toggle'
+  return /^(cancel|close|not now)$/i.test(el.textContent?.trim() ?? '') ? 'cancel' : 'press'
+}
+/** Listens for every press in the app. What finishes something has its own sound, and then this stays quiet. */
+export function listenForTaps() {
+  const after = (kind: Tap) => {
+    const before = played, open = openNow()
+    // By then the press did what it does.
+    setTimeout(() => { if (played === before) tap(kind === 'press' || kind === 'create' ? (openNow() > open ? 'open' : openNow() < open && kind === 'press' ? 'cancel' : kind) : kind) })
+  }
+  addEventListener('click', e => { const el = (e.target as Element).closest?.('button, a[href], summary, input[type=checkbox]'); if (el && e.detail >= 0) after(kindOf(el)) }, true)
+  addEventListener('submit', () => after('create'), true)
+}
+
+/** One of the three evening entries is complete: a note, then three, then a whole run, each with more to see. */
+export function playEvening(n: number, icon: string) {
+  const notes = [[7], [0, 2, 4], [0, 2, 4, 5, 7, 9, 10, 12]][Math.min(n, 3) - 1]
+  notes.forEach((s, i) => pluck(pitch(s), i * (n < 3 ? 0.13 : 0.085), i === notes.length - 1 ? 0.24 : 0.17, i === notes.length - 1 ? 1 : 0.5))
+  if (n >= 3) [7, 9, 12].forEach(s => pluck(pitch(s), notes.length * 0.085 + 0.08, 0.12, 1.3))
+  if (!moving()) return
+  // It lies on top of everything, open windows too.
+  const canvas = document.createElement('canvas')
+  canvas.className = 'party'
+  canvas.setAttribute('popover', 'manual')
+  document.body.append(canvas)
+  canvas.showPopover()
+  const fire = confetti.create(canvas, { resize: true }), shape = (text: string) => confetti.shapeFromText({ text, scalar: 2.8 })
+  const shared = { origin: { y: 0.4 }, disableForReducedMotion: true }, colors = ['#2F5BEA', '#C2500A', '#0F8060', '#C8307F', '#FFC72E', '#7A3FE0']
+  void fire({ ...shared, particleCount: [7, 14, 22][Math.min(n, 3) - 1], spread: 60 + n * 20, startVelocity: 22 + n * 8, scalar: 2.8, flat: true, shapes: [shape(icon), ...(n > 1 ? [shape('✨')] : []), ...(n > 2 ? [shape('🎉'), shape('👑')] : [])] })
+  if (n > 1) void fire({ ...shared, particleCount: 70, spread: 95, startVelocity: 40, colors })
+  if (n > 2) for (const [i, x] of [0, 1, 0.5].entries()) setTimeout(() => void fire({ ...shared, particleCount: 90, spread: 80, startVelocity: 55, angle: [60, 120, 90][i], origin: { x, y: 0.7 }, colors }), 250 + i * 220)
+  setTimeout(() => canvas.remove(), 6000)
 }
 
 /** Everything planned for today is done. */

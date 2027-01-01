@@ -1,7 +1,7 @@
-import { activity, areaScores, attention, daySummary, fireDays, goalIcon, goalState, type Attention } from './logic'
+import { activity, addDays, areaScores, attention, daySummary, entryId, fireDays, goalIcon, goalState, range, SCORE, scoreEmojis, scores as dayScores, type Attention } from './logic'
 import { useApp, type Table } from './app-context'
 import { DayBars, MomentumCard, Stretch } from './Bars'
-import { Calendar, MomentumChart, Wheel } from './charts'
+import { Calendar, MomentumChart, ScoreChart, Wheel } from './charts'
 import { usePress } from './press'
 import type { ReactNode } from 'react'
 
@@ -15,7 +15,7 @@ function Item({ table, id, children }: { table: Table; id: string; children: Rea
 }
 
 export function Dashboard() {
-  const { data, today, points } = useApp()
+  const { data, today, points, journal } = useApp(), marks = dayScores(data), months = range(addDays(today, -90), today)
   const all = attention(data, today), list = all.slice(0, MOST), scores = areaScores(data, today), { done, total } = daySummary(data, today, today).all, fire = fireDays(points)
   const goals = data.goals.map(g => ({ g, s: goalState(data, g, today) })).filter(x => x.s.status !== 'reached' && x.s.status !== 'done').slice(0, 4)
   return (
@@ -54,7 +54,13 @@ export function Dashboard() {
             <MomentumChart points={points.slice(-60)} />
           </section>
         )}
-        <section><h2>What you finished</h2><Calendar today={today} values={activity(data)} scale={n => (n === 0 ? 0 : n < 3 ? 1 : n < 6 ? 2 : n < 9 ? 3 : 4)} caption={(n, day) => `${n} finished ${day}`} hint="A stronger colour means more finished." /></section>
+        <section>
+          {months.some(d => marks.has(d)) && <div className="scores">
+            <h2>Day Score</h2>
+            <ScoreChart scores={marks} days={months} faces={scoreEmojis} onPick={day => journal({ what: 'read', entry: entryId(SCORE, day) })} />
+            <p className="hint">The last 3 months. Days without a score are left out.</p>
+          </div>}
+          <h2>What you finished</h2><Calendar today={today} values={activity(data)} scale={n => (n === 0 ? 0 : n < 3 ? 1 : n < 6 ? 2 : n < 9 ? 3 : 4)} caption={(n, day) => `${n} finished ${day}`} hint="A stronger colour means more finished." /></section>
       </div>
     </div>
   )

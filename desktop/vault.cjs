@@ -4,16 +4,20 @@
 //   settings.json    theme, menu, saved views
 //   data/*.json      one file for each kind of thing, one line for each entry
 //   pictures/        the pictures, as ordinary picture files
+//   notes/*.md       every note, to read, copy or take elsewhere. Written by the app, never read by it
+//   journal/*.md     every journal entry, in the same way
 //   copies/          a dated copy of all of the above, except for the pictures
 //
 // It knows nothing about the screens or about Electron, so that it can be tested on its own.
 const fs = require('node:fs/promises')
 const path = require('node:path')
+const crypto = require('node:crypto')
 
-const TABLES = ['areas', 'visions', 'images', 'profile', 'habits', 'checkins', 'tasks', 'goals', 'goalLogs', 'notes']
-const VERSION = 5
-const OWN = ['yagmi.json', 'settings.json', 'data', 'pictures', 'copies']
+const TABLES = ['areas', 'visions', 'images', 'profile', 'habits', 'checkins', 'tasks', 'goals', 'goalLogs', 'notes', 'templates', 'entries']
+const VERSION = 6
+const OWN = ['yagmi.json', 'settings.json', 'data', 'pictures', 'copies', 'notes', 'journal']
 const DAYS = 14
+const TABLES_5 = TABLES.filter(t => t !== 'templates' && t !== 'entries')
 
 /** An error with a short code, for the screens to explain. */
 const trouble = (code, file = '') => Object.assign(new Error(`vault:${code}:${file}`), { vault: code, file })
@@ -33,6 +37,11 @@ function rowsIn(text, file) {
   try { rows = JSON.parse(text) } catch { throw trouble('damaged', file) }
   if (!Array.isArray(rows) || !rows.every(r => r && typeof r === 'object' && typeof r.id === 'string')) throw trouble('damaged', file)
   return rows
+}
+/** Brings data from an earlier version to this one. The same is written in src/logic/backup.ts, and a test compares them. */
+function upgrade(version, d) {
+  if (version < 6) d = { ...d, notes: d.notes.map(n => ({ archived: null, trashed: null, ...n })), templates: [], entries: [] }
+  return d
 }
 /** Two versions of the same table become one. The latest edit of each entry wins. */
 function merge(ours, theirs) {
@@ -97,6 +106,8 @@ class Vault {
       try { about = JSON.parse(await fs.readFile(this.at('yagmi.json'), 'utf8')) } catch { throw trouble('damaged', 'yagmi.json') }
       if (about?.app !== 'yagmi-vault' || !Number.isInteger(about.version)) throw trouble('damaged', 'yagmi.json')
       if (about.version > VERSION) throw trouble('newer')
+      if (about.version < 5) throw trouble('damaged', 'yagmi.json')
+      if (about.version < VERSION) await this.convert(about)
       const tables = {}
       for (const t of TABLES) tables[t] = await this.read(t)
       let settings = await fs.readFile(this.at('settings.json'), 'utf8').catch(missing)
@@ -105,6 +116,18 @@ class Vault {
       await this.copyOfToday().catch(() => {})
       return { settings, tables }
     })
+  }
+  /** A vault of an earlier version. How it was is kept as a copy first. */
+  async convert(about) {
+    const had = (await fs.readdir(this.at('data'))).filter(f => TABLES.includes(path.parse(f).name) && f.endsWith('.json')).map(f => path.parse(f).name), old = {}
+    for (const t of had) old[t] = rowsIn(await fs.readFile(this.file(t), 'utf8'), `data/${t}.json`)
+    for (const t of TABLES_5) if (!old[t]) throw trouble('damaged', `data/${t}.json`)
+    const [day, time] = this.stamp().split(' ')
+    await put(this.at('copies', `${day} before version ${VERSION} ${time}.json`), JSON.stringify({ app: 'yagmi', version: about.version, exportedAt: this.now().toISOString(), ...old }))
+    // What was already converted when it was interrupted stays.
+    const now = upgrade(about.version, old)
+    for (const t of TABLES) await put(this.file(t), lines(['templates', 'entries'].includes(t) && old[t] ? old[t] : now[t]))
+    await put(this.at('yagmi.json'), `${JSON.stringify({ ...about, version: VERSION }, null, 2)}\n`)
   }
   async read(table) {
     const sign = await this.sign(table).catch(missing), text = sign && await fs.readFile(this.file(table), 'utf8')
@@ -162,6 +185,33 @@ class Vault {
   savePicture(id, data) { return this.next(() => this.picture(id, data)) }
   saveSettings(text) { return this.next(async () => { await fs.access(this.at('yagmi.json')); await put(this.at('settings.json'), text) }) }
 
+  /**
+   * Writes the notes or the journal as files to read. `files` holds all of them, by name. Only what changed is written,
+   * and a file is only replaced or removed if it is still the way the app wrote it: what someone did to it is theirs.
+   */
+  writeTexts(folder, files) {
+    return this.next(async () => {
+      if (folder !== 'notes' && folder !== 'journal') throw trouble('not a folder')
+      await fs.access(this.at('yagmi.json'))
+      const listed = this.at('data', 'files.json'), wrote = this.texts ??= await fs.readFile(listed, 'utf8').then(JSON.parse).catch(() => ({})), before = { ...wrote[folder] }, now = {}
+      const mark = text => crypto.createHash('sha1').update(text).digest('hex'), own = f => this.at(folder, ...f.split('/'))
+      if (Object.entries(files).every(([f, text]) => before[f] === mark(text)) && Object.keys(before).every(f => f in files)) return
+      await fs.mkdir(this.at(folder, ...(folder === 'notes' ? ['Archive'] : [])), { recursive: true })
+      for (const f of Object.keys(before)) if (!(f in files) && await fs.readFile(own(f), 'utf8').then(mark).catch(missing) === before[f]) await fs.rm(own(f))
+      for (const [f, text] of Object.entries(files)) {
+        if (!/^(Archive\/)?[^/\\]+\.md$/.test(f) || path.parse(f).name.startsWith('.')) throw trouble('not a note')
+        now[f] = mark(text)
+        if (before[f] === now[f]) continue
+        const there = await fs.readFile(own(f), 'utf8').catch(missing)
+        if (there === text) continue
+        if (there !== null && mark(there) !== before[f]) await fs.rename(own(f), own(f.replace(/\.md$/, ` (changed elsewhere ${this.stamp()}).md`)))
+        await put(own(f), text)
+      }
+      wrote[folder] = now
+      await put(listed, JSON.stringify(wrote))
+    })
+  }
+
   // ---- Dated copies ----
 
   stamp() { const d = this.now(); return `${dayOf(d)} ${two(d.getHours())}.${two(d.getMinutes())}.${two(d.getSeconds())}` }
@@ -187,13 +237,13 @@ class Vault {
     for (const [i, f] of days.entries()) if (!recent.has(f) && days[i - 1]?.slice(0, 7) === f.slice(0, 7)) await fs.rm(this.at('copies', f))
   }
   /** The copies to go back to, the latest first. */
-  async copies() { return ((await fs.readdir(this.at('copies')).catch(missing)) ?? []).filter(f => /^\d{4}-\d{2}-\d{2}( before going back [\d.]+)?\.json$/.test(f)).sort().reverse().map(f => f.slice(0, -5)) }
+  async copies() { return ((await fs.readdir(this.at('copies')).catch(missing)) ?? []).filter(f => /^\d{4}-\d{2}-\d{2}( before (going back|version \d+) [\d.]+)?\.json$/.test(f)).sort().reverse().map(f => f.slice(0, -5)) }
   /** Goes back to a copy, exactly. How things were until now is kept as a copy too. */
   goBack(name) {
     return this.next(async () => {
       if (!(await this.copies()).includes(name)) throw trouble('no copy')
       let copy
-      try { copy = JSON.parse(await fs.readFile(this.at('copies', `${name}.json`), 'utf8')); if (copy.version !== VERSION) throw 0; for (const t of TABLES) rowsIn(JSON.stringify(copy[t]), t) } catch { throw trouble('damaged', `copies/${name}.json`) }
+      try { copy = JSON.parse(await fs.readFile(this.at('copies', `${name}.json`), 'utf8')); if (!(copy.version >= 5 && copy.version <= VERSION)) throw 0; copy = upgrade(copy.version, copy); for (const t of TABLES) rowsIn(JSON.stringify(copy[t]), t) } catch { throw trouble('damaged', `copies/${name}.json`) }
       const [day, time] = this.stamp().split(' ')
       try { await put(this.at('copies', `${day} before going back ${time}.json`), await this.everything()) }
       // Damaged files can't be put together, but they aren't thrown away either.
@@ -203,4 +253,4 @@ class Vault {
     })
   }
 }
-module.exports = { Vault, TABLES, VERSION }
+module.exports = { Vault, TABLES, VERSION, upgrade }

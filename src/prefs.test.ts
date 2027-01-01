@@ -7,7 +7,7 @@ const all = (m: ReturnType<typeof readMenu>) => m.items.flatMap(x => (typeof x =
 
 it('keeps a menu as it was arranged and adds what is new', () => {
   const m = readMenu({ items: ['dashboard', 'today', { id: 'structure', name: 'Structure', pages: ['goals', 'vision', 'habits'] }, { id: 'activity', name: 'Doing', pages: ['tasks', 'projects', 'calendar'] }], names: { tasks: 'To do' }, hidden: ['vision', 'today'] })
-  expect(m.items.map(x => (typeof x === 'string' ? x : `${x.name}: ${x.pages.join()}`))).toEqual(['dashboard', 'today', 'Structure: goals,vision,habits', 'Doing: tasks,projects,calendar', 'Tools: notes'])
+  expect(m.items.map(x => (typeof x === 'string' ? x : `${x.name}: ${x.pages.join()}`))).toEqual(['dashboard', 'today', 'Structure: goals,vision,habits', 'Doing: tasks,projects,calendar', 'Tools: notes,journal'])
   expect(m).toMatchObject({ names: { tasks: 'To do' }, hidden: ['vision'] })
 })
 it('always holds every page once', () => {

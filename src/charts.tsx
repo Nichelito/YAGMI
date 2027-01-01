@@ -1,5 +1,5 @@
 import { useState, type PointerEvent } from 'react'
-import { addDays, dayLetters, daysBetween, firstWeekday, range, shortDate, weekOf, type Area, type Goal, type Stage } from './logic'
+import { addDays, dayLetters, daysBetween, firstWeekday, range, shortDate, smooth, weekOf, type Area, type Goal, type Stage } from './logic'
 import { count, number } from './ui'
 
 const fmt = (day: string) => `${dayLetters(day)}, ${shortDate(day)}`
@@ -87,17 +87,38 @@ export function AmountChart({ days, target, unit }: { days: { day: string; amoun
 }
 
 const WEEKS = 18
-export function Calendar({ values, today, scale, caption, hint }: { values: Map<string, number>; today: string; scale: (n: number) => number; caption: (n: number, day: string) => string; hint: string }) {
+export function Calendar({ values, today, scale, caption, hint, picked, onPick }: { values: Map<string, number>; today: string; scale: (n: number) => number; caption: (n: number, day: string) => string; hint?: string; picked?: string | null; onPick?: (day: string) => void }) {
   const [hover, setHover] = useState<string | null>(null)
   const last = weekOf(today), days = range(addDays(last, -7 * (WEEKS - 1)), addDays(last, 6))
-  const shown = hover ?? today
+  const shown = hover ?? picked ?? today
   return (
     <figure className="calendar">
       <figcaption>{caption(values.get(shown) ?? 0, shown === today ? 'today' : `on ${fmt(shown)}`)}</figcaption>
-      <div className="cells" role="img" aria-label={`Active on ${days.filter(d => values.get(d)).length} days in the last ${WEEKS} weeks`} onPointerLeave={() => setHover(null)}>
-        {days.map(d => <span key={d} data-level={d > today ? 'future' : scale(values.get(d) ?? 0)} onPointerEnter={() => d <= today && setHover(d)} />)}
+      <div className="cells" data-press={!!onPick || undefined} role="img" aria-label={`Active on ${days.filter(d => values.get(d)).length} days in the last ${WEEKS} weeks`} onPointerLeave={() => setHover(null)}>
+        {days.map(d => <span key={d} data-level={d > today ? 'future' : scale(values.get(d) ?? 0)} data-picked={d === picked || undefined} onPointerEnter={() => d <= today && setHover(d)} onClick={onPick && d <= today ? () => onPick(d) : undefined} />)}
       </div>
-      <p className="hint">The last {WEEKS} weeks, {firstWeekday() === 1 ? 'Monday' : 'Sunday'} at the top. {hint}</p>
+      {hint && <p className="hint">The last {WEEKS} weeks, {firstWeekday() === 1 ? 'Monday' : 'Sunday'} at the top. {hint}</p>}
+    </figure>
+  )
+}
+
+/** The score of every day that has one, and the line that runs through them. Days without a score are left out. */
+export function ScoreChart({ scores, days, faces, onPick }: { scores: Map<string, number>; days: string[]; faces: (day: string) => string[]; onPick: (day: string) => void }) {
+  const [at, setAt] = useState<number | null>(null), n = days.length, left = 26
+  const x = (i: number) => left + (i / (n - 1)) * (W - left - R), y = (v: number) => T + 4 + ((5 - v) / 4) * (H - T - B - 10)
+  const all = days.flatMap((day, i) => { const value = scores.get(day); return value === undefined ? [] : [{ at: i, day, value }] }), line = smooth(all, 0, n - 1)
+  const near = at === null ? all.at(-1) : all.reduce<(typeof all)[number] | undefined>((best, p) => (!best || Math.abs(p.at - at) < Math.abs(best.at - at) ? p : best), undefined)
+  const where = (e: PointerEvent<SVGSVGElement>) => { const r = e.currentTarget.getBoundingClientRect(); return Math.round((((e.clientX - r.left) / r.width) * W - left) / (W - left - R) * (n - 1)) }
+  const months = days.flatMap((d, i) => (d.endsWith('-01') && i > 3 && i < n - 5 ? [{ i, d }] : []))
+  return (
+    <figure className="chart score-chart">
+      {near && <figcaption><strong>{faces(near.day)[near.value - 1]} {near.value}</strong> {fmt(near.day)}</figcaption>}
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Day scores: ${all.length} in the last ${n} days`} onPointerMove={e => setAt(where(e))} onPointerLeave={() => setAt(null)} onClick={() => near && onPick(near.day)}>
+        {[1, 2, 3, 4, 5].map(v => <g key={v}><line className="grid" x1={left} x2={W - R} y1={y(v)} y2={y(v)} /><text x={left - 10} y={y(v) + 4} textAnchor="end">{v}</text></g>)}
+        {months.map(({ i, d }) => <text key={d} x={x(i)} y={H - 6} textAnchor="middle">{short(d)}</text>)}
+        {line.length > 1 && <path className="trace" d={`M${line.map(p => `${x(p.at).toFixed(1)} ${y(p.value).toFixed(1)}`).join('L')}`} />}
+        {all.map(p => <circle key={p.day} className="score-dot" data-on={p === near} cx={x(p.at)} cy={y(p.value)} r={p === near ? 6 : 3.6} />)}
+      </svg>
     </figure>
   )
 }

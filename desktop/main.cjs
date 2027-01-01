@@ -1,5 +1,7 @@
 // YAGMI as an app of its own on Linux. The screens are the same as in the browser. What they save goes to a vault.
 const { app, BrowserWindow, dialog, ipcMain, Menu, net, protocol, session, shell } = require('electron')
+const { spawn } = require('node:child_process')
+const crypto = require('node:crypto')
 const fs = require('node:fs')
 const path = require('node:path')
 const { Vault } = require('./vault.cjs')
@@ -8,6 +10,8 @@ const PAGES = path.join(__dirname, '..', 'dist-desktop'), HOME = 'app://yagmi/'
 const REPO = 'https://github.com/Nichelito/YAGMI', LATEST = 'https://api.github.com/repos/Nichelito/YAGMI/releases/latest'
 
 app.setName('YAGMI')
+// Kept from the start: once an update has replaced it, the system calls the running program a deleted one.
+const SELF = process.execPath
 // Another copy of the app would save to the same vault. Starting it again shows the one that is open.
 if (!app.requestSingleInstanceLock()) app.exit(0)
 protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true } }])
@@ -25,7 +29,7 @@ const use = dir => remember({ last: dir, recent: [dir, ...known.recent.filter(d 
 
 // ---- The vault ----
 
-let window = null, vault = null, content = null, update = null
+let window = null, vault = null, content = null, update = null, restart = false
 const nameOf = dir => ({ dir, name: path.basename(dir) || dir })
 /** Asked by every page as it starts. */
 async function start() {
@@ -51,6 +55,7 @@ const answer = {
   'write': (dir, table, text) => current(dir).write(table, text),
   'picture': (dir, id, data) => current(dir).savePicture(id, data),
   'settings': (dir, text) => current(dir).saveSettings(text),
+  'texts': (dir, folder, files) => current(dir).writeTexts(folder, files),
   'changes': () => current().changes(),
   'copies': () => current().copies(),
   'go back': name => current().goBack(name),
@@ -62,6 +67,7 @@ const answer = {
   'forget': dir => { remember({ recent: known.recent.filter(d => d !== dir) }); return known.recent.map(nameOf) },
   'show folder': () => shell.openPath(current().dir),
   'look for update': lookForUpdate,
+  'install': install,
   'download': () => { if (update) return shell.openExternal(update.url) },
 }
 const TABLE = new Set(require('./vault.cjs').TABLES)
@@ -81,9 +87,48 @@ async function lookForUpdate() {
   const release = await r.json(), version = String(release.tag_name).replace(/^v/, ''), file = release.assets?.find(a => a.name.endsWith('.deb'))
   if (/^\d+\.\d+\.\d+$/.test(version) && newer(version, app.getVersion()) && file?.browser_download_url.startsWith(`${REPO}/`)) {
     update = { version, url: file.browser_download_url }
+    digest = /^sha256:[0-9a-f]{64}$/.test(file.digest) ? file.digest.slice(7) : null
     window?.webContents.send('update', update)
   }
   return update
+}
+
+let digest = null, installing = null
+const tell = (step, share = 0) => window?.webContents.send('progress', { step, share })
+/** Runs a program and gives its exit code, or null if it isn't there. */
+const run = (program, args) => new Promise(done => { spawn(program, args, { stdio: 'ignore' }).on('error', () => done(null)).on('close', done) })
+async function install() {
+  installing ??= (async () => {
+    // Without a way to check the file, or on a system without these tools, the browser downloads it instead.
+    if (!update || !digest) return 'by hand'
+    const folder = await fs.promises.mkdtemp(path.join(app.getPath('temp'), 'yagmi-update-')), file = path.join(folder, `yagmi_${update.version}.deb`)
+    try {
+      tell('download')
+      const r = await net.fetch(update.url)
+      if (!r.ok || !r.body) throw new Error('No answer')
+      const size = Number(r.headers.get('content-length')), hash = crypto.createHash('sha256'), out = fs.createWriteStream(file)
+      let got = 0, told = 0
+      for await (const part of r.body) {
+        hash.update(part)
+        got += part.length
+        if (!out.write(part)) await new Promise(go => out.once('drain', go))
+        if (size && got / size - told > 0.01) tell('download', (told = got / size))
+      }
+      await new Promise((done, bad) => { out.on('error', bad); out.end(done) })
+      tell('check')
+      // Exactly the file that was published, or nothing at all.
+      if (hash.digest('hex') !== digest) throw new Error('Not the right file')
+      tell('install')
+      const code = await run('pkexec', ['/usr/bin/apt-get', 'install', '-y', '-o', 'DPkg::Lock::Timeout=60', file])
+      if (code === 126) return 'cancelled'
+      if (code !== 0) return 'by hand'
+      tell('restart')
+      restart = true
+      window?.close()
+      return 'restarting'
+    } catch { return 'by hand' } finally { await fs.promises.rm(folder, { recursive: true, force: true }).catch(() => {}) }
+  })().finally(() => { installing = null })
+  return installing
 }
 
 // ---- The window ----
@@ -106,7 +151,7 @@ function open() {
   })
   if (known.maximized) window.maximize()
   const { webContents: web } = window
-  web.setWindowOpenHandler(({ url }) => { if (url.startsWith('https://')) void shell.openExternal(url); return { action: 'deny' } })
+  web.setWindowOpenHandler(({ url }) => { if (/^(https?:\/\/|mailto:)/.test(url)) void shell.openExternal(url); return { action: 'deny' } })
   web.on('will-navigate', (e, url) => { if (!url.startsWith(HOME)) { e.preventDefault(); if (url.startsWith('https://')) void shell.openExternal(url) } })
   web.on('context-menu', (_, at) => {
     const items = [at.isEditable && { role: 'cut', enabled: at.editFlags.canCut }, (at.isEditable || at.selectionText) && { role: 'copy', enabled: at.editFlags.canCopy }, at.isEditable && { role: 'paste' }, at.isEditable && { role: 'selectAll' }].filter(Boolean)
@@ -120,7 +165,7 @@ function open() {
     if (!asked) return
     asked = false
     clearTimeout(patience)
-    if (!ok && !sure('Not everything could be saved', 'YAGMI could not write the last changes to your vault. If you close it now, they are lost.', 'Stay', 'Close anyway')) return
+    if (!ok && !sure('Not everything could be saved', 'YAGMI could not write the last changes to your vault. If you close it now, they are lost.', 'Stay', 'Close anyway')) { restart = false; return }
     saved = true
     window.close()
   }
@@ -135,7 +180,7 @@ function open() {
     patience = setTimeout(() => finish(false), 8000)
     web.send('closing')
   })
-  window.on('closed', () => { window = null })
+  window.on('closed', () => { window = null; if (restart) app.relaunch({ execPath: SELF, args: process.argv.slice(1) }) })
   web.on('render-process-gone', (_, { reason }) => { if (reason !== 'clean-exit') web.reload() })
   void window.loadURL(HOME)
 }

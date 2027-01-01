@@ -1,6 +1,7 @@
 // Uses the Linux app like a person would, with real folders. Needs a screen: xvfb-run node tests/desktop/run.mjs [installed program]
 // Without a program, it runs the app from this folder: first `npx vite build --mode desktop`.
 import { spawnSync } from 'node:child_process'
+import crypto from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -13,7 +14,10 @@ fs.mkdirSync(OUT, { recursive: true }); fs.mkdirSync(docs); fs.mkdirSync(path.jo
 fs.writeFileSync(path.join(home, '.config', 'user-dirs.dirs'), 'XDG_DOCUMENTS_DIR="$HOME/Documents"\n')
 const wait = ms => new Promise(r => setTimeout(r, ms)), read = (...p) => fs.readFileSync(path.join(...p), 'utf8'), rows = (dir, t) => JSON.parse(read(dir, 'data', `${t}.json`))
 const args = [...(program ? [] : [REPO]), ...(process.getuid() === 0 ? ['--no-sandbox'] : []), `--user-data-dir=${path.join(home, '.config', 'YAGMI')}`]
-const env = { ...process.env, HOME: home, XDG_CONFIG_HOME: path.join(home, '.config') }
+// Stands in for the system's password window: it writes down what it was asked to do, and answers what the test wants.
+const bin = path.join(home, 'bin'), asked = path.join(home, 'asked'), answers = path.join(home, 'answers')
+fs.mkdirSync(bin); fs.writeFileSync(path.join(bin, 'pkexec'), `#!/bin/sh\nfor f; do :; done\necho "$@" | sed "s#$f#FILE#" > "${asked}"\ncat "$f" >> "${asked}"\nexit $(cat "${answers}")\n`, { mode: 0o755 })
+const env = { ...process.env, HOME: home, XDG_CONFIG_HOME: path.join(home, '.config'), PATH: `${bin}:${process.env.PATH}` }
 let failed = 0, app, page, errors = []
 async function start() {
   app = await _electron.launch({ args, env, ...(program ? { executablePath: program } : { executablePath: path.join(REPO, 'node_modules', 'electron', 'dist', 'electron') }) })
@@ -53,6 +57,12 @@ await step('create a vault and use it', async () => {
 }, [['Buy milk'], 6, true])
 await step('settings go into the vault', async () => { await go('settings'); await page.click('text="Light"'); await wait(500); await page.locator('text="Your data"').scrollIntoViewIfNeeded(); await shot('settings'); return [JSON.parse(read(LIFE, 'settings.json')).theme, await page.locator('.settings .path').innerText()] }, ['light', LIFE])
 await step('closing right after typing keeps every word', async () => { await go('notes'); await page.click('text="New note"'); await page.waitForSelector('.note-title:focus'); await page.keyboard.type('Idea'); await page.keyboard.press('Enter'); await page.keyboard.type('the very last word'); await close(); return rows(LIFE, 'notes').map(n => n.text) }, ['Idea\nthe very last word'])
+await step('notes and journal are also text files', async () => {
+  await start(); const r = [read(LIFE, 'notes', 'Idea.md')]
+  await go('journal'); await page.click('text="Add Entry"'); await page.click('.type-open:has-text("Free")'); await page.click('dialog[open] >> text="Start"'); await page.waitForSelector('.write-window textarea'); await page.keyboard.type('A quiet day'); await page.click('dialog[open] >> text="Complete"'); await wait(300)
+  await go('notes'); await page.click('.note-list button >> nth=0'); await page.waitForSelector('.note-body'); await page.click('.note-tools >> text="Archive"'); await wait(4200)
+  const [file] = fs.readdirSync(path.join(LIFE, 'journal')); return [...r, /^\d{8}-Free\.md$/.test(file), read(LIFE, 'journal', file).includes('A quiet day'), fs.readdirSync(path.join(LIFE, 'notes')), fs.readdirSync(path.join(LIFE, 'notes', 'Archive')), (await close(), rows(LIFE, 'entries').length)]
+}, ['# Idea\n\nthe very last word\n', true, true, ['Archive'], ['Idea.md'], 1])
 await start()
 await step('it opens the same vault again', async () => [await titles(), await page.evaluate(() => document.documentElement.dataset.theme), await page.locator('.welcome').count()], [['Buy milk'], 'light', 0])
 await step('a crash loses nothing that was saved', async () => { await task('Before the crash'); await wait(500); const gone = new Promise(r => app.process().once('exit', r)); app.process().kill('SIGKILL'); await gone; await start(); return titles() }, ['Before the crash', 'Buy milk'])
@@ -90,10 +100,24 @@ await step('go back to a dated copy', async () => {
   await go('settings'); await page.click('text="Go back to…"'); await wait(200); await shot('copies'); await page.click('.list:popover-open button:has-text("January 2")'); await shot('go-back'); await page.click('dialog[open] >> text="Go back"'); await page.waitForSelector('.shell nav'); await wait(600)
   return [...r, await titles(), fs.readdirSync(path.join(LIFE, 'copies')).filter(f => f.includes('before going back')).length]
 }, [['Buy oat milk', 'Written meanwhile'], ['Before the crash', 'Buy oat milk'], 1])
-await step('a new version is announced', async () => {
-  await app.evaluate(({ net, shell }) => { globalThis.opened = []; shell.openExternal = async u => { globalThis.opened.push(u) }; net.fetch = async () => ({ ok: true, json: async () => ({ tag_name: 'v9.0.0', assets: [{ name: 'yagmi_9.0.0_amd64.deb', browser_download_url: 'https://github.com/Nichelito/YAGMI/releases/download/v9.0.0/yagmi_9.0.0_amd64.deb' }] }) }) })
-  await go('settings'); await page.click('text="Look for a new version"'); await page.waitForSelector('.notice'); await shot('update'); const r = [(await page.locator('.notice').innerText()).split('\n')]; await page.click('.notice >> text="Download"'); await wait(200); return [...r, await app.evaluate(() => globalThis.opened)]
-}, [['YAGMI 9.0.0 is ready.', 'Download', 'Later'], ['https://github.com/Nichelito/YAGMI/releases/download/v9.0.0/yagmi_9.0.0_amd64.deb']])
+const release = digest => app.evaluate(({ net, shell }, digest) => {
+  globalThis.opened = []; shell.openExternal = async u => { globalThis.opened.push(u) }
+  net.fetch = async url => (url.endsWith('.deb') ? new Response('the new version', { headers: { 'content-length': '15' } }) : { ok: true, json: async () => ({ tag_name: 'v9.0.0', assets: [{ name: 'yagmi_9.0.0_amd64.deb', digest, browser_download_url: 'https://github.com/Nichelito/YAGMI/releases/download/v9.0.0/yagmi_9.0.0_amd64.deb' }] }) })
+}, digest)
+const GOOD = `sha256:${crypto.createHash('sha256').update('the new version').digest('hex')}`, notice = async () => { await page.waitForSelector('.notice button', { timeout: 8000 }); return (await page.locator('.notice').innerText()).split('\n') }
+await step('a new version is announced, and installing can be called off', async () => {
+  fs.writeFileSync(answers, '126'); await release(GOOD); await go('settings'); await page.click('text="Look for a new version"'); const r = [await notice()]; await shot('update'); await page.click('.notice >> text="Update"'); await page.waitForSelector('.notice >> text=/Nothing was installed/'); await shot('update-cancelled')
+  return [...r, read(asked).split('\n'), await app.evaluate(() => globalThis.opened), (await page.click('.notice >> text="Close"'), fs.readdirSync(os.tmpdir()).filter(f => f.startsWith('yagmi-update-')).length)]
+}, [['YAGMI 9.0.0 is ready.', 'Update', 'Later'], ['/usr/bin/apt-get install -y -o DPkg::Lock::Timeout=60 FILE', 'the new version'], [], 0])
+await step('a wrong file is never installed', async () => {
+  const look = () => page.evaluate(() => window.yagmi.lookForUpdate()); fs.rmSync(asked); fs.writeFileSync(answers, '0'); await release(GOOD.replace(/.$/, c => (c === '0' ? '1' : '0'))); await look()
+  await page.click('text="Update to YAGMI 9.0.0"'); await page.waitForSelector('.notice >> text=/opens in your browser/'); await page.click('.notice >> text="Close"'); const r = [fs.existsSync(asked), await app.evaluate(() => globalThis.opened.length)]; await release(GOOD); await look(); await wait(300); return r
+}, [false, 1])
+await step('one press installs it and starts again', async () => {
+  fs.writeFileSync(answers, '0'); await release(GOOD); const sign = path.join(home, 'again'); await app.evaluate(({ app: a }, sign) => { a.relaunch = o => process.getBuiltinModule('fs').writeFileSync(sign, JSON.stringify(o)) }, sign)
+  await task('Just before the update'); await go('settings'); const gone = new Promise(r => app.process().once('exit', r)); await page.click('text="Update to YAGMI 9.0.0"'); await Promise.race([gone, wait(10000)])
+  const r = [read(asked).includes('the new version'), JSON.parse(read(sign)).execPath.endsWith(program ? path.basename(program) : 'electron'), rows(LIFE, 'tasks').some(t => t.title === 'Just before the update')]; await start(); await task('x'); await page.click('.task-line:has-text("Just before") .edit'); await page.click('text="Delete task"'); await wait(300); return r
+}, [true, true, true])
 await step('starting it twice shows the same window', async () => { const r = spawnSync(program ?? path.join(REPO, 'node_modules', 'electron', 'dist', 'electron'), args, { env, timeout: 15000 }); return [r.status, app.windows().length] }, [0, 1])
 await step('nothing of what was entered is left outside of the vault', async () => { await close(); const r = spawnSync('grep', ['-rlaE', 'oat milk|very last word', path.join(home, '.config')], { encoding: 'utf8' }); return r.stdout }, '')
 await step('a damaged vault: back to a copy', async () => {

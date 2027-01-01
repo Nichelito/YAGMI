@@ -1,13 +1,13 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { checkinFor, completeGoal, completeVision, editTask, record, saveTask, setDeleted, setFrogs, watchData, watchFailures, type Loaded } from './db'
+import { checkinFor, completeGoal, completeVision, editTask, emptyOldTrash, record, saveTask, setDeleted, setFrogs, watchData, watchFailures, type Loaded } from './db'
 import { chooseFrog, daySummary, dayKey, goalState, isFrog, momentum, openUnder, ownOf, standing, toggled, withId, type Data, type Level } from './logic'
-import { celebrate, cheer, frogRain, playDone, playStep, playUndo } from './feedback'
+import { celebrate, cheer, frogRain, listenForTaps, playDone, playStep, playUndo } from './feedback'
 import { AppContext, type App as Context, type Notice } from './app-context'
 import { Boundary } from './Boundary'
 import { mustStay } from './leave'
 import { desk } from './desktop'
-import { watchUpdates } from './update'
+import { installUpdate, watchUpdates } from './update'
 import { keepSaved } from './vault'
 import { PAGES, usePrefs, type Page } from './prefs'
 import { Menu } from './Menu'
@@ -20,6 +20,7 @@ import { Goals } from './Goals'
 import { Vision } from './Vision'
 import { Dashboard } from './Dashboard'
 import { Notes } from './Notes'
+import { Journal } from './Journal'
 import { Settings } from './Settings'
 import { Welcome } from './Welcome'
 import { Guard, Windows, type Win } from './Windows'
@@ -53,7 +54,7 @@ function usePage(): [Page, (p: Page) => void] {
   return [page, p => { location.hash = p }]
 }
 
-const VIEWS: Record<Page, () => React.JSX.Element> = { today: Today, dashboard: Dashboard, projects: Projects, tasks: Tasks, calendar: Calendar, vision: Vision, goals: Goals, habits: Habits, notes: Notes, settings: Settings }
+const VIEWS: Record<Page, () => React.JSX.Element> = { today: Today, dashboard: Dashboard, projects: Projects, tasks: Tasks, calendar: Calendar, vision: Vision, goals: Goals, habits: Habits, notes: Notes, journal: Journal, settings: Settings }
 
 /** Says what just happened, on top of whatever is open. */
 function NoticeArea({ notice, onDone, update }: { notice: Notice | null; onDone: () => void; update: { text: string; does: string; run: () => void; later: () => void } | null }) {
@@ -62,7 +63,7 @@ function NoticeArea({ notice, onDone, update }: { notice: Notice | null; onDone:
   useLayoutEffect(() => { const top = [...document.querySelectorAll('dialog[open]')].at(-1) ?? document.body; if (top !== host) setHost(top) })
   return createPortal(
     <div className="notice-area" role="status">
-      {notice && <div className="notice"><span>{notice.text}</span>{notice.undo && <button onClick={() => { notice.undo!(); onDone() }}>Undo</button>}{notice.keep && <button onClick={onDone}>Close</button>}</div>}
+      {notice && <div className="notice"><span>{notice.text}</span>{notice.undo && <button onClick={() => { notice.undo!(); onDone() }}>Undo</button>}{notice.keep && !notice.busy && <button onClick={onDone}>Close</button>}</div>}
       {!notice && update && <div className="notice"><span>{update.text}</span><button onClick={update.run}>{update.does}</button><button onClick={update.later}>Later</button></div>}
     </div>, host)
 }
@@ -79,6 +80,8 @@ export function App() {
   const data = result?.data, unreadable = result?.unreadable ?? 0
   useEffect(() => watchData(setResult), [])
   useEffect(() => watchUpdates(setUpdated), [])
+  useEffect(listenForTaps, [])
+  useEffect(() => { void emptyOldTrash() }, [today])
   useEffect(() => watchFailures(outdated => notify({ keep: true, text: outdated ? 'That could not be saved, because this page is not up to date. Copy what you typed, then reload.' : 'That could not be saved. Your device may be out of space. Try again, or save a backup in Settings.' })), [])
   useEffect(() => { if (desk) keepSaved(problem => notify(problem ? { keep: true, text: problem } : { text: 'Everything is saved in your vault again.' })) }, [])
   useEffect(() => { if (unreadable) notify({ text: `${unreadable === 1 ? 'One entry' : `${unreadable} entries`} could not be read and ${unreadable === 1 ? 'is' : 'are'} left out. Nothing was deleted. See Settings, Your data.`, keep: true }) }, [unreadable])
@@ -92,7 +95,7 @@ export function App() {
   // What is deleted while it is open closes with it.
   useEffect(() => {
     if (!data) return
-    const there = (w: Win) => w.mode === 'new' || (w.id === 'me' ? w.table === 'visions' : data[w.table].some(x => x.id === w.id))
+    const there = (w: Win) => w.mode === 'new' || (w.mode === 'journal' ? w.w.what !== 'read' || data.entries.some(e => e.id === (w.w as { entry: string }).entry) : (w.id === 'me' ? w.table === 'visions' : data[w.table].some(x => x.id === w.id)))
     setStack(s => (s.every(there) ? s : s.filter(there)))
   }, [data])
   useEffect(() => setStack([]), [page])
@@ -124,6 +127,7 @@ export function App() {
       edit: (table, id) => setStack(s => [...s, { mode: 'edit', table, id }]),
       create: (kind, preset = {}) => setStack(s => [...s, { mode: 'new', kind, preset }]),
       further: id => setStack(s => [...s, { mode: 'further', table: 'goals', id }]),
+      journal: (w, instead = false) => setStack(s => [...(instead === 'all' ? [] : instead ? s.slice(0, -1) : s), { mode: 'journal', w }]),
       back: () => setStack(s => s.slice(0, -1)),
       complete(table, id, from) {
         const u = openUnder(data, table === 'goals' ? { goalId: id } : { visionId: id })
@@ -182,7 +186,7 @@ export function App() {
         )}
       </main>
       <NoticeArea notice={notice} onDone={() => notify(null)} update={updated === null || stack.length ? null : {
-        ...(desk ? { text: `YAGMI ${updated} is ready.`, does: 'Download', run: () => { void desk!.download(); setUpdated(null); notify({ keep: true, text: 'The download opens in your browser. Then open the file to install it, and start YAGMI again.' }) } } : { text: 'A new version of YAGMI is ready.', does: 'Reload', run: () => location.reload() }),
+        ...(desk ? { text: `YAGMI ${updated} is ready.`, does: 'Update', run: () => { setUpdated(null); void installUpdate((text, done) => notify({ text, keep: true, busy: !done })) } } : { text: 'A new version of YAGMI is ready.', does: 'Reload', run: () => location.reload() }),
         later: () => setUpdated(null),
       }} />
     </div>

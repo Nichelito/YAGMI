@@ -1,6 +1,6 @@
 # Handoff
 
-Written on December 31, 2026, for whoever continues this project, human or AI. The code it describes is the first release with a Linux app, version 0.2.0.
+Written on January 1, 2027, for whoever continues this project, human or AI. The code it describes is version 0.3.0, the release with the journal.
 
 Read this first, then [requirements.md](requirements.md), which holds the screens, the rules and the decisions. When something changes, update these two files, so that they stay true.
 
@@ -8,7 +8,7 @@ The previous AI wrote both the code and this document. Take what is said here ab
 
 ## The plan, in this order
 
-The owner of the project, Nichelito, set this sequence. **The next step is step 4,** starting with what Nichelito says about the Linux app.
+The owner of the project, Nichelito, set this sequence. **The next step is step 4,** starting with what Nichelito says about 0.3.0 (the journal, the new notes, sounds, and updating with one press).
 
 ### 1. Full audit of the code: done
 
@@ -20,7 +20,7 @@ Agreed and built: everything under the hood that changes no function and no layo
 
 Agreed to leave as it is: the **Dashboard**. It repeats parts of Today, and Nichelito wants to keep it that way. Nothing gets removed from a page for the sake of tidiness.
 
-Still wanted from that audit, in the browser version: settings that come along to a new device, a life statement in a backup that isn't lost when a name was typed first, and a way back to exactly what a backup holds. The Linux app solves all three in its own way, with vaults and dated copies. A list of what was recently deleted doesn't exist yet in either.
+Still wanted from that audit, in the browser version: settings that come along to a new device, a life statement in a backup that isn't lost when a name was typed first, and a way back to exactly what a backup holds. The Linux app solves all three in its own way, with vaults and dated copies. Notes have a trash since 0.3.0, the rest only has "Undo" right after deleting.
 
 ### 3. The Linux app: done
 
@@ -30,12 +30,8 @@ See "The Linux app" below.
 
 Feedback, improvements, enhancements and new features. Named so far, in no fixed order:
 
-- Better note taking: a simple formatting toolbar, `.md` files, several notes on one item
-- Updates with one press. For now the Linux app says when there is a new version, and downloads it
-- Notes as `.md` files in the vault, agreed to come with the better notes
 - Encryption of the vault
 - Timers, under Tools: countdown, stopwatch, intervals (Pomodoro, Tabata, box breathing, your own)
-- Quick journal: rate the day, a note, three wins or lessons
 - Achievements
 - Later: Android, sync between devices (perhaps a hosted, encrypted one), then other users
 
@@ -55,21 +51,37 @@ How it came to be:
 | Faster and sturdier | No new functions. Fast with years of data, clear messages when something goes wrong, old conversions removed, full tests before publishing |
 | Feedback, December 31 | Three open tasks per project card, right-click on the Dashboard, a title of its own and a pin for notes, a new frog sound, habit dragging that stays put |
 | 0.2.0 | The Linux app |
+| 0.3.0 | The journal with templates, the Day Score, notes with formatting, an archive and a trash, several notes on one item, sounds in three levels, changing examples, red delete buttons, updates with one press |
 
 ### What was tested, and what wasn't
 
 Tested in Chrome, on a computer and at phone size: every feature, both themes, working offline, moving a backup to another browser, updating from the version before with data in it, failed saves, unreadable entries, and five years of data on a slowed down computer.
 
-Never tested: Firefox, Safari, a real phone and screen readers. Nobody has confirmed how the frog's croak sounds.
+Never tested: Firefox, Safari, a real phone and screen readers. No sound was ever heard by the AI that made it: the tests only count the notes that are played. Nichelito confirmed the frog.
 
 ## What Nichelito said about the frog release
 
 Everything was tried on December 31, 2026. Goals, views and the menu editor work as intended, and so does the phone order. Changed after it:
 
-- The croak sounded wrong. It is now two plops and a happy run of notes. Four versions were sent to choose from (A to D, A is in the app). **Waiting for a letter.**
+- The croak sounded wrong. It is now two plops and a happy run of notes. Nichelito chose it out of four.
 - Project cards show three open tasks: the soonest due first, then the most important. "2 more" opens the window with all of them, and what is finished rests there under Completed.
 - Right-click edits on the Dashboard too.
 - The first line of a note is its title, bold and with space below. Notes can be pinned from the list.
+
+## The journal and the notes
+
+What was agreed for 0.3.0, and the reasons.
+
+- **The journal is not part of Notes.** It has its own page under Tools. Its entries sort by the day they are about, never by when they were written or changed.
+- **The texts of the templates are Nichelito's, word for word** (Wins, 3-FR, Dream, Free, SCAN and SCIS). That was called extremely important, so they only change when Nichelito asks. Only the texts of Day Score, Gratitude and Analog were written by the AI. They are all in `src/logic/journal.ts`.
+- **An entry keeps its own copy of the questions.** Changing a template changes later entries only. The emoji and the colour always follow the template.
+- **Four templates can't be deleted, and only their emoji and colour change:** Day Score, Wins, Gratitude and Analog, because other parts of the app build on them. Deleting another one that came with the app hides it, and the type list has a way to bring it back.
+- Everything is saved while it is written. Without one word and without pressing Complete, an entry isn't kept. Analog can be completed empty: it only says that something was written on paper.
+- Starter sentences such as "I am so proud of myself today because I…" are part of the instructions. Filling them in beforehand was considered and dropped.
+- Wins and Gratitude have at most 140 characters for each field, because they come back as quotes.
+- **Notes are for life, not for pairing with Obsidian.** In the Linux app, notes and journal are also written as `.md` files in the vault. That goes one way only: the app never reads them back. A file that was changed elsewhere isn't overwritten, it is set aside under another name.
+- A note's formatting is stored as Markdown in its text. The first line is the title.
+- A deleted habit stays in the history, so its notes go to the archive. Notes on other deleted things go to the trash.
 
 ## The Linux app
 
@@ -83,13 +95,14 @@ Nichelito uses Linux Mint 22.3, Cinnamon, 64-bit, and asked for "an Obsidian vau
 - A dated copy is made before the first change of each day. Two weeks stay, and one for every month. Going back to one first keeps how it was.
 - If another computer changes the same folder, for example through Syncthing, both are put together when the app saves or gets the focus. The latest edit of an entry wins. This was only tested with files, not with a real sync program.
 - Pictures that are no longer used stay in the folder, because a dated copy may need them.
+- **Updating:** the app downloads the `.deb`, compares it with the checksum GitHub gives for it, and has the system install it (`pkexec apt-get`), which asks for the password. Then it saves everything and starts again. If any of that isn't possible, the browser downloads the file as before. Tested for real from 0.3.0 to a 0.3.1, but without the system's password window, which doesn't exist on the test computer.
 - The only thing it does online by itself is to ask GitHub for the latest version. Links that are pasted for a picture are fetched as in the browser.
 
 **To publish a new version:** raise `version` in `package.json` and push. After all tests, GitHub makes the `.deb`, installs it, uses it, and puts it on the releases page with the text of `docs/release.md`. Installed apps then say that it is there.
 
 **To test it:** `npx vite build --mode desktop`, then `xvfb-run node tests/desktop/run.mjs`. With the path of an installed program behind it, it tests that one. The vault alone is tested by `npm test`.
 
-**When the data gets a new version:** `VERSION` in `desktop/vault.cjs` goes up along with the one in `src/logic/backup.ts` (a test compares them). A vault of the version before then has to be converted when it is opened, after a copy was made. That isn't written yet, because there has been no need.
+**When the data gets a new version:** `VERSION` in `desktop/vault.cjs` goes up along with the one in `src/logic/backup.ts`, and `upgrade` in both files gets the same new step. Tests compare the two. An older vault is converted when it is opened, after a copy named "before version …" was made.
 
 **Not tested:** a real Linux Mint. It was tested on Ubuntu 24.04, which Mint 22 is built on, without a desktop around it.
 
@@ -110,6 +123,8 @@ So that it isn't proposed again by accident:
 - Drop-down lists that look like the browser's right-click menu.
 - The name "Standing list". It is a persistent list.
 - Showing the notes of items on the Notes page by default.
+- "X done, Y to go" as the title of Today. It is a greeting now.
+- One switch for sounds. There are three levels.
 
 ## The code, briefly
 
@@ -126,11 +141,15 @@ React and TypeScript, built with Vite. The data is in IndexedDB through Dexie. N
 | `src/App.tsx`, `app-context.ts` | Pages, open windows, and the actions every screen shares |
 | `src/View.tsx`, `Windows.tsx`, `*Form.tsx` | The window to view an item, and the forms to edit one |
 | `src/ListBar.tsx` | Filter, sort, group and views |
+| `src/logic/journal.ts`, `Journal.tsx`, `JournalWindows.tsx` | Templates and their texts, the page, and every window of the journal |
+| `src/Writing.tsx`, `NotePop.tsx`, `Notes.tsx` | The editor (Tiptap, only loaded when something is written), notes on an item, and the page |
+| `src/feedback.ts` | All sounds and celebrations. `listenForTaps` gives every button its quiet sound |
+| `src/examples.ts`, `greetings.ts` | The examples in name fields, and the sentences on top of Today |
 | `src/ui.tsx`, `press.ts`, `style.css` | Shared controls, clicking, holding and dragging, and the look |
 | Other files in `src/` | One per page or part, named after it |
 | `scripts/emoji.mjs` | Makes the emoji lists in `src/emoji/` |
 
-The data is at version 5. Earlier versions were only used for trying things out and are not converted: the app starts empty instead, and says that such a backup is too old. From version 5 on, data is converted, never dropped. The next change to it needs an upgrade in `src/db.ts` and the same one in `parseBackup` (`src/logic/backup.ts`). The database itself counts separately and is at 6.
+The data is at version 6. Versions before 5 were only used for trying things out and are not converted: the app starts empty instead, and says that such a backup is too old. From version 5 on, data is converted, never dropped. A change to it needs an upgrade in `src/db.ts`, and the same one in `upgrade` in `src/logic/backup.ts` and in `desktop/vault.cjs`. The browser's database itself counts separately and is at 7.
 
 Every entry is checked when it is read (`readable` in `src/logic/backup.ts`). One that doesn't fit is left out, not deleted, and goes along separately in a backup. So when an entry gets a new field, change the check with it, or everything seems to be gone.
 
@@ -170,3 +189,6 @@ Facts that cost time once:
 - Dexie's own promises don't reach the browser's event for unhandled errors, so a failed save was silent. `watchFailures` in `src/db.ts` listens to both.
 - Rows inside a closed list still cost time. Thousands of finished tasks made the Tasks page take many seconds, so `Finished` in `src/ui.tsx` only makes them once it is open.
 - Moving a habit to another group during a drag changes the heights. The next group then slid under a pointer that stood still, went back and forth, and could break the page. Every group now grows and shrinks by one line, and nothing changes while the pointer stands still.
+- The message that answers a question to the Linux window and the messages it sends by itself can arrive in any order. A late "Checking…" covered the result of an update.
+- A window that opens right after something was saved may not see it yet, because the data comes in a moment later. The Day Score was empty that way. Pass along what was just saved.
+- The editor's own `focus()` waits for the next frame, and fast typing then lands in the field before. `editor.view.focus()` is immediate.

@@ -121,7 +121,7 @@ export const readLink = (id: string | null) => ({ visionId: id?.startsWith('v:')
 
 // ---- Dates ----
 
-function MonthPanel({ value, max, onPick }: { value: string | null; max?: string; onPick: (day: string) => void }) {
+export function MonthPanel({ value, max, onPick }: { value: string | null; max?: string; onPick: (day: string) => void }) {
   const { today } = useApp()
   const [month, setMonth] = useState(monthOf(value ?? today))
   const from = weekOf(month)

@@ -97,10 +97,28 @@ export interface GoalLog extends Synced { goalId: string; day: string; value: nu
 /** What a note belongs to. Projects are tasks. */
 export interface NoteLink { table: 'visions' | 'goals' | 'habits' | 'tasks'; id: string }
 /** Every note is its own record, whether it belongs to something or stands alone. The first line is its title. */
-export interface Note extends Synced { text: string; pinned: boolean; createdAt: number; editedAt: number; link: NoteLink | null }
+export interface Note extends Synced { text: string; pinned: boolean; createdAt: number; editedAt: number; link: NoteLink | null
+  /** Put away or not, by hand. Null follows what it belongs to: closed things take their notes along. */
+  archived: boolean | null
+  /** When it was thrown away. It is gone for good after 30 days. */
+  trashed: number | null
+}
+
+/** Something to fill in: free text, or a number from `min` to `max`. `limit` is the most characters. */
+export interface Field { id: string; kind: 'text' | 'number'; label: string; required: boolean; min: number; max: number; limit: number | null }
+/** `hint` says how to approach it, and `more` is folded away until it is wanted. Both know **bold**, _italic_ and lists. */
+export interface Question { id: string; text: string; hint: string; more: string; fields: Field[] }
+/** What a kind of journal entry asks. The ones that come with the app can be hidden, never deleted. */
+export interface Template extends Synced { name: string; subtitle: string; description: string; icon: string; color: string; order: number; hidden: boolean; createdAt: number; questions: Question[] }
+/** One entry. There is one of each kind for a day, and `day` is the day it is about. */
+export interface Entry extends Synced { templateId: string; day: string; createdAt: number; name: string; icon: string; color: string; questions: Question[]; answers: Record<string, string | number>; done: boolean }
 
 export interface Data {
   notes: Note[]
+  /** All of them, hidden ones too. */
+  templates: Template[]
+  /** The latest day first. */
+  entries: Entry[]
   areas: Area[]
   visions: Vision[]
   goals: Goal[]
@@ -112,7 +130,7 @@ export interface Data {
   tasks: Task[]
   profile: Profile | null
 }
-export const TABLES = ['areas', 'habits', 'checkins', 'tasks', 'goals', 'goalLogs', 'visions', 'images', 'profile', 'notes'] as const
+export const TABLES = ['areas', 'habits', 'checkins', 'tasks', 'goals', 'goalLogs', 'visions', 'images', 'profile', 'notes', 'templates', 'entries'] as const
 export type TableName = (typeof TABLES)[number]
 
 export const GREY = '#6b7391'

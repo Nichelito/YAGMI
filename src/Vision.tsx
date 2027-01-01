@@ -1,8 +1,9 @@
 import { useState, type ClipboardEvent, type CSSProperties, type FormEvent } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { addImage, db, dropImage, editVision, saveProfile, saveVision } from './db'
+import { addImage, db, dropImage, dropItem, saveProfile, saveVision } from './db'
 import { shortDate, type Vision as Dream } from './logic'
 import { useApp } from './app-context'
+import { useExample } from './examples'
 import { paint } from './colors'
 import { EmojiPicker } from './EmojiPicker'
 import { download, shrink } from './image'
@@ -24,7 +25,7 @@ function ImageField({ value, onChange }: { value: string; onChange: (data: strin
       {value && <div className="image-now" style={cover(value)} />}
       <div className="row">
         <label className="file">{value ? 'Replace picture' : 'Upload a picture'}<input type="file" accept="image/*" onChange={e => { const f = e.target.files?.[0]; if (f) void take(shrink(f)); e.target.value = '' }} /></label>
-        {value && <button type="button" className="quiet" onClick={() => onChange('')}>Remove</button>}
+        {value && <button type="button" className="quiet danger-quiet" onClick={() => onChange('')}>Remove</button>}
       </div>
       <div className="row"><input className="text" value={address} onChange={e => setAddress(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); if (address.trim()) void take(download(address)) } }} placeholder="Or paste a picture or its web address" aria-label="Web address of a picture" />
         {address.trim() && <button type="button" className="secondary" onClick={() => void take(download(address))}>Get it</button>}</div>
@@ -35,7 +36,7 @@ function ImageField({ value, onChange }: { value: string; onChange: (data: strin
 
 /** The form for a vision, and for the life statement, which is written the same way. */
 export function VisionForm({ vision, statement = false }: { vision: Dream | null; statement?: boolean }) {
-  const { data, today, notify, back: close } = useApp(), me = data.profile, from = statement ? me : vision, picture = useImage(from?.image ?? null)
+  const { data, today, notify, back: close } = useApp(), example = useExample('visions'), me = data.profile, from = statement ? me : vision, picture = useImage(from?.image ?? null)
   const [f, set] = useState({ name: statement ? (me?.statement ?? '') : (vision?.name ?? ''), text: from?.text ?? '', icon: from?.icon ?? (statement ? '🌟' : ''), color: from?.color ?? '', areaId: vision?.areaId ?? null, image: null as string | null })
   const put = (c: Partial<typeof f>) => set(old => ({ ...old, ...c })), shown = f.image ?? picture
   const saving = useSave(close)
@@ -50,8 +51,8 @@ export function VisionForm({ vision, statement = false }: { vision: Dream | null
     })
   }
   const remove = () => {
-    void editVision(vision!.id, { deleted: true })
-    notify({ text: `Deleted “${vision!.name}”. Its goals and habits are kept.`, undo: () => void editVision(vision!.id, { deleted: false }) })
+    void dropItem('visions', vision!.id, true)
+    notify({ text: `Deleted “${vision!.name}”. Its goals and habits are kept.`, undo: () => void dropItem('visions', vision!.id, false) })
   }
   return (
     <Modal value={f} name={statement ? 'your life statement' : f.name.trim() || 'this vision'} onClose={close} className="form-window wide-dialog">
@@ -59,7 +60,7 @@ export function VisionForm({ vision, statement = false }: { vision: Dream | null
         <form onSubmit={save}>
           <h2>{statement ? 'Your life statement' : vision ? 'Edit vision' : 'New vision'}</h2>
           {statement ? <label className="field">Who will you be, what will you give in return, and by when?<textarea className="text" autoFocus rows={4} value={f.name} onChange={e => put({ name: e.target.value })} maxLength={1200} placeholder={`I${me?.name ? `, ${me.name},` : ''} will … In return I will give … By … I will have …`} /></label>
-            : <label className="field">What is the dream?<input className="text" autoFocus={!vision} required value={f.name} onChange={e => put({ name: e.target.value })} maxLength={100} placeholder="A house by the sea" /></label>}
+            : <label className="field">What is the dream?<input className="text" autoFocus={!vision} required value={f.name} onChange={e => put({ name: e.target.value })} maxLength={100} placeholder={example} /></label>}
           <div className="row"><EmojiPicker value={f.icon} onPick={icon => put({ icon })} label="Emoji" />{!statement && <AreaPick value={f.areaId} onPick={areaId => put({ areaId })} />}<ColorPick value={f.color} onPick={color => put({ color })} /></div>
           {!statement && <p className="hint">Goals, projects, tasks and habits linked to it take this colour and area.</p>}
           <fieldset><legend>Picture</legend><ImageField value={shown} onChange={image => put({ image })} /></fieldset>

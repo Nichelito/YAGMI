@@ -108,7 +108,7 @@
   null,
   [
    [
-    "Bring the card\n\n- ask about the bill",
+    "Bring the card\n- ask about the bill",
     {
      "table": "tasks",
      "id": "dent"
@@ -118,7 +118,7 @@
   0
  ],
  "dots, unsaved prompt": [
-  "Bring the card\n\n- ask about the bill",
+  "Bring the card\n• ask about the bill\ntoday",
   1,
   0
  ],
@@ -350,14 +350,14 @@
   [
    "Ideas for the book\nStart with the sea.\ntoday",
    "Groceries\nmilk\ntoday",
-   "Bring the card\n- ask about the bill\ntoday, on Dentist"
+   "Bring the card\n• ask about the bill\ntoday · Dentist"
   ],
   [
    "Ideas for the book"
   ],
   "Dentist",
   [
-   "Deleted “Bring the card”\nUndo",
+   "Moved to the trash: “Bring the card”\nUndo",
    2
   ],
   [
@@ -372,13 +372,13 @@
   ],
   [
    "Pack the car and tent",
-   "",
+   "\n",
    "note-title"
   ],
   [
    "Pack the car and ",
-   "tent",
-   "note-body"
+   "tent\n\n\n",
+   "tiptap ProseMirror note-body ProseMirror-focused"
   ]
  ],
  "pin a note from the list": [
@@ -413,7 +413,7 @@
    "today",
    "Activity: projects,tasks,calendar",
    "Structure: vision,goals,dashboard,habits",
-   "Tools: notes"
+   "Tools: notes,journal"
   ],
   [
    "today",
@@ -421,7 +421,7 @@
    "tasks",
    "calendar",
    "Structure: goals,vision,dashboard,habits",
-   "Tools: ",
+   "Tools: journal",
    "Mind: notes"
   ],
   [
@@ -430,11 +430,12 @@
    "Tasks",
    "Calendar",
    "Structure",
+   "Tools",
    "Mind"
   ]
  ],
  "backup to a phone": [
-  5,
+  6,
   "Backup loaded: 288 entries added or updated",
   true,
   [

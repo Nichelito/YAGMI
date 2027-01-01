@@ -4,14 +4,15 @@ import { anchorFor, feedsNow, firstWeekday, ruleNow, MOMENTS, total, weekday, ty
 import { useApp, type Preset } from './app-context'
 import { EmojiPicker } from './EmojiPicker'
 import { LookFields } from './LookFields'
-import { NoteField, useNote } from './NotePop'
+import { useExample } from './examples'
+import { ItemNotes, NoteField } from './NotePop'
 import { Check, Choice, Choices, linkId, linkOptions, Modal, Pick, readLink, readNumber, useSave, weekdayOptions } from './ui'
 
 const KINDS = [['day', 'Daily'], ['week', 'Weekly'], ['month', 'Monthly'], ['every', 'Every few days']] as const
 const ALL = [0, 1, 2, 3, 4, 5, 6]
 
 export function HabitForm({ habit, preset = {} }: { habit: Habit | null; preset?: Preset }) {
-  const { data, today, own, notify, back: close } = useApp(), note = useNote(habit?.id), order = Math.max(-1, ...data.habits.map(h => h.order)) + 1
+  const { data, today, own, notify, back: close } = useApp(), example = useExample('habits'), order = Math.max(-1, ...data.habits.map(h => h.order)) + 1
   const rule = habit && ruleNow(habit), e = rule?.every, m = rule?.measure
   const [f, set] = useState({
     name: habit?.name ?? '', icon: habit?.icon ?? '', color: habit?.color ?? '', areaId: habit?.areaId ?? null, visionId: habit?.visionId ?? preset.visionId ?? null, goalId: habit?.goalId ?? preset.goalId ?? null, override: habit?.override ?? false,
@@ -21,7 +22,7 @@ export function HabitForm({ habit, preset = {} }: { habit: Habit | null; preset?
     // Empty means: once for every chosen day.
     weekTimes: e?.kind === 'week' && e.times !== e.days.length ? String(e.times) : '', monthTimes: e?.kind === 'month' ? String(e.times) : '1', n: e?.kind === 'every' ? String(e.n) : '7',
     measured: !!m, unit: m?.unit ?? '', target: String(m?.target ?? ''), leveled: !!m?.levels, min: String(m?.levels?.min ?? ''), bonus: String(m?.levels?.bonus ?? ''), per: m?.per ?? ('time' as 'time' | 'total'),
-    feeding: !!habit && feedsNow(habit, habit.goalId), note,
+    feeding: !!habit && feedsNow(habit, habit.goalId), note: '',
   })
   const put = (c: Partial<typeof f>) => set(old => ({ ...old, ...c }))
   const goal = data.goals.find(g => g.id === f.goalId), feeding = f.feeding && !!goal, unit = feeding ? goal.unit : f.unit.trim()
@@ -63,7 +64,7 @@ export function HabitForm({ habit, preset = {} }: { habit: Habit | null; preset?
           <h2>{habit ? 'Edit habit' : 'New habit'}</h2>
           <div className="name-row">
             <EmojiPicker value={f.icon} onPick={icon => put({ icon })} label="Emoji" optional />
-            <label className="field">Name<input className="text" autoFocus={!habit} value={f.name} onChange={ev => put({ name: ev.target.value })} placeholder="Workout" maxLength={60} required /></label>
+            <label className="field">Name<input className="text" autoFocus={!habit} value={f.name} onChange={ev => put({ name: ev.target.value })} placeholder={example} maxLength={60} required /></label>
           </div>
           <div>
             <Choice label="Importance" value={f.must ? 1 : 0} onPick={v => put({ must: !!v })} options={[[1, 'Must'], [0, 'Nice-to']]} />
@@ -123,7 +124,7 @@ export function HabitForm({ habit, preset = {} }: { habit: Habit | null; preset?
               <fieldset><legend>Area and colour</legend><LookFields look={f} onChange={put} /></fieldset>
             </div>
           </details>
-          <NoteField name={f.name.trim() || 'this habit'} value={f.note} onChange={text => put({ note: text })} />
+          {habit ? <ItemNotes link={{ table: 'habits', id: habit.id }} name={f.name.trim() || 'this habit'} /> : <NoteField name={f.name.trim() || 'this habit'} value={f.note} onChange={text => put({ note: text })} />}
           {habit && habit.createdDay < today && <p className="hint">Changes to how often, how much or how important count from today. Your past stays as it was.</p>}
           {problem && <p className="problem" role="alert">{problem}</p>}
           <div className="dialog-actions">

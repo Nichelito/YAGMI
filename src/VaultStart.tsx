@@ -14,7 +14,7 @@ const CANNOT: Record<string, string> = {
 /** What a dated copy is called on screen. */
 export function copyName(copy: string) {
   const [day, ...rest] = copy.split(' ')
-  return rest.length ? `${longDate(day)}, ${rest.at(-1)!.slice(0, 5).replace('.', ':')}, before you went back` : `Start of ${longDate(day)}`
+  return rest.length ? `${longDate(day)}, ${rest.at(-1)!.slice(0, 5).replace('.', ':')}, before ${rest[1] === 'version' ? 'YAGMI was updated' : 'you went back'}` : `Start of ${longDate(day)}`
 }
 interface Backup { name: string; settings: string; tables: Record<string, Synced[]> }
 

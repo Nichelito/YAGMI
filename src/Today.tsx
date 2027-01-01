@@ -1,10 +1,11 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { DndContext, DragOverlay, pointerWithin, useDraggable, useDroppable, type CollisionDetection, type DragEndEvent } from '@dnd-kit/core'
-import { addTask } from './db'
-import { addDays, daySummary, grouped, longDate, nameDay, ruleOn, sorted, standing, tasksOn, type Task } from './logic'
+import { addTask, saveEntry } from './db'
+import { addDays, draftOf, entryId, grouped, longDate, nameDay, ruleOn, SCORE, scoreEmojis, scoreOf, sorted, standing, tasksOn, type Entry, type Task } from './logic'
 import { useApp } from './app-context'
 import { DayBars, MomentumCard, Stretch } from './Bars'
 import { FrogAsk, FrogButton } from './Frog'
+import { newGreeting } from './greetings'
 import { HabitLine } from './HabitLine'
 import { setPrefs, usePrefs } from './prefs'
 import { useDrag } from './press'
@@ -36,6 +37,26 @@ function TaskList({ day, title, add, tools }: { day: string; title: string; add:
   )
 }
 
+const EVENING_STARTS = 17
+function useEvening() {
+  const now = () => new Date().getHours() >= EVENING_STARTS, [evening, setEvening] = useState(now)
+  useEffect(() => { const look = () => setEvening(now()), t = setInterval(look, 30_000); document.addEventListener('visibilitychange', look); return () => { clearInterval(t); document.removeEventListener('visibilitychange', look) } }, [])
+  return evening
+}
+/** How the day was, from 1 to 5. In the evening it asks, before that it only offers. */
+function DayScore({ day }: { day: string }) {
+  const { data, today, journal } = useApp(), evening = useEvening(), entry = data.entries.find(e => e.id === entryId(SCORE, day)), score = scoreOf(entry), faces = scoreEmojis(day)
+  const write = (entry?: Entry) => journal({ what: 'write', template: SCORE, day, evening: day === today, entry })
+  if (score !== null) return <p className="day-score"><button className="scored" aria-label={`Day score ${score} of 5. Open it`} title={`Day score: ${score} of 5`} onClick={() => journal({ what: 'read', entry: entry!.id })}>{faces[score - 1]}</button></p>
+  if (day > today) return null
+  if (day < today || !evening) return <p className="day-score"><button className="as-link" onClick={() => write()}>{day === today ? 'Fill in Today Score' : 'Score this day'}</button></p>
+  const pick = async (n: number) => { const x = entry ?? draftOf(data.templates.find(t => t.id === SCORE)!, day, Date.now()); const scored = { ...x, answers: { ...x.answers, score: n } }; await saveEntry(scored); write(scored) }
+  return <div className="day-score faces" role="group" aria-label="How was your day, from 1 to 5?">{faces.map((f, i) => <button key={i} aria-label={`${i + 1} of 5`} title={`${i + 1} of 5`} onClick={() => void pick(i + 1)}>{f}</button>)}</div>
+}
+// The same sentence until the app starts again or a new day begins.
+let greeted = { day: '', say: newGreeting() }
+const greet = (day: string) => { if (greeted.day !== day) greeted = { day, say: newGreeting() }; return greeted.say }
+
 export function Today() {
   const { data, today, go, own, changeTask, frog } = useApp(), { sort, lists: { habits: { query } } } = usePrefs()
   const [day, setDay] = useState(today)
@@ -44,10 +65,7 @@ export function Today() {
   // Only what could be done that day, and whatever was.
   const shown = data.habits.filter(h => standing(h, own(h), day).shown || own(h).has(day))
   const groups = grouped('habits', sorted('habits', shown, query.sort, data, today), query.group, data, today).filter(g => g.items.length)
-  const { all: { done, total }, extras } = daySummary(data, day, today), open = total - done, next = addDays(day, 1)
-  const more = extras ? ` ${extras} extra${extras === 1 ? '' : 's'} on top.` : ''
-  const headline = day > today ? (total ? `${total} planned` : 'Nothing planned yet')
-    : total === 0 ? (day === today ? 'Nothing due today' : 'Nothing was due') : open === 0 ? 'That’s the whole day done.' : day < today ? `${done} of ${total} done` : done === 0 ? `${total} to do today` : `${done} done, ${open} to go`
+  const next = addDays(day, 1), name = nameDay(day, today), headline = day === today ? greet(today)(data.profile?.name ?? '') : name[0].toUpperCase() + name.slice(1)
   const drop = ({ active, over }: DragEndEvent) => {
     const t = moving
     setMoving(null)
@@ -60,7 +78,8 @@ export function Today() {
     <>
       <section className="day">
         <div className="day-head"><p className="date">{longDate(day)}</p><DayNav value={day} onPick={setDay} onStep={by => setDay(addDays(day, by))} /></div>
-        <h1>{headline}{more && <small>{more}</small>}</h1>
+        <h1>{headline}</h1>
+        <DayScore key={day} day={day} />
         <DayBars day={day} />
         <div className="day-below"><MomentumCard /><Stretch day={day} onPick={setDay} /></div>
       </section>

@@ -1,6 +1,7 @@
 import { useRef, type MouseEvent, type TouchEvent } from 'react'
 import { MouseSensor, TouchSensor, useSensor, useSensors, type MouseSensorOptions, type TouchSensorOptions } from '@dnd-kit/core'
 import type { MouseEvent as Down, TouchEvent as Touch } from 'react'
+import { tap } from './feedback'
 
 const HOLD = 420
 /**
@@ -8,7 +9,8 @@ const HOLD = 420
  * moving drags. A right-click acts when the button is let go: on Linux it is reported as the button goes down, and
  * letting go would close what just opened.
  */
-export function usePress(open: (el: HTMLElement) => void, edit: (el: HTMLElement) => void) {
+export function usePress(open: (el: HTMLElement) => void, change: (el: HTMLElement) => void) {
+  const edit = (el: HTMLElement) => { tap('edit'); change(el) }
   const touch = useRef<{ at: number; x: number; y: number; moved: boolean } | null>(null), held = useRef(false)
   return {
     onClick: (e: MouseEvent<HTMLElement>) => { if (held.current) held.current = false; else open(e.currentTarget) },
@@ -32,10 +34,14 @@ export function usePress(open: (el: HTMLElement) => void, edit: (el: HTMLElement
 
 // Typing, ticking and what happens inside a panel never starts a drag.
 const loose = (el: EventTarget | null) => !(el as Element | null)?.closest('input, textarea, .pop')
+/** Picking something up and letting it go can be heard. */
+const heard = <P extends ConstructorParameters<typeof MouseSensor>[0] | ConstructorParameters<typeof TouchSensor>[0]>(p: P): P => ({ ...p, onStart: at => { tap('grab'); p.onStart(at) }, onEnd: () => { tap('drop'); p.onEnd() } })
 class Mouse extends MouseSensor {
+  constructor(p: ConstructorParameters<typeof MouseSensor>[0]) { super(heard(p)) }
   static activators = [{ eventName: 'onMouseDown' as const, handler: ({ nativeEvent: e }: Down, _: MouseSensorOptions) => e.button === 0 && loose(e.target) }]
 }
 class Finger extends TouchSensor {
+  constructor(p: ConstructorParameters<typeof TouchSensor>[0]) { super(heard(p)) }
   static activators = [{ eventName: 'onTouchStart' as const, handler: ({ nativeEvent: e }: Touch, _: TouchSensorOptions) => e.touches.length === 1 && loose(e.target) }]
 }
 export const useDrag = () => useSensors(useSensor(Mouse, { activationConstraint: { distance: 6 } }), useSensor(Finger, { activationConstraint: { delay: 220, tolerance: 8 } }))

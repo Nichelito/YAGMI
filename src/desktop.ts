@@ -18,6 +18,7 @@ interface Desktop {
   write(vault: string, table: TableName, text: string): Promise<Synced[]>
   savePicture(vault: string, id: string, data: string): Promise<void>
   saveSettings(vault: string, text: string): Promise<void>
+  writeTexts(vault: string, folder: 'notes' | 'journal', files: Record<string, string>): Promise<void>
   changes(): Promise<Partial<Record<TableName, Synced[]>>>
   listCopies(): Promise<string[]>
   goBack(name: string): Promise<void>
@@ -29,6 +30,9 @@ interface Desktop {
   forget(dir: string): Promise<VaultName[]>
   showFolder(): Promise<string>
   lookForUpdate(): Promise<Update | null>
+  /** Downloads and installs it, and starts the new version. Says so if that can't be done here. */
+  install(): Promise<'restarting' | 'cancelled' | 'by hand'>
+  onProgress(tell: (p: { step: 'download' | 'check' | 'install' | 'restart'; share: number }) => void): void
   download(): Promise<void>
   onUpdate(tell: (u: Update) => void): void
   onClose(save: () => Promise<boolean>): void
