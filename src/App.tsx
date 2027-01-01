@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { checkinFor, completeGoal, completeVision, editTask, emptyOldTrash, record, saveTask, setDeleted, setFrogs, watchData, watchFailures, type Loaded } from './db'
 import { chooseFrog, daySummary, dayKey, goalState, isFrog, momentum, openUnder, ownOf, standing, toggled, withId, type Data, type Level } from './logic'
 import { celebrate, cheer, frogRain, listenForTaps, playDone, playStep, playUndo } from './feedback'
-import { AppContext, type App as Context, type Notice } from './app-context'
+import { AppContext, type App as Context, type Notice, type Sure } from './app-context'
 import { Boundary } from './Boundary'
 import { mustStay } from './leave'
 import { desk } from './desktop'
@@ -23,7 +23,7 @@ import { Notes } from './Notes'
 import { Journal } from './Journal'
 import { Settings } from './Settings'
 import { Welcome } from './Welcome'
-import { Guard, Windows, type Win } from './Windows'
+import { Guard, SureAsk, Windows, type Win } from './Windows'
 
 function useToday() {
   const [today, setToday] = useState(() => dayKey(new Date()))
@@ -75,7 +75,7 @@ export function App() {
   const [page, go] = usePage()
   const [notice, notify] = useState<Notice | null>(null)
   const [stack, setStack] = useState<Win[]>([])
-  const [asked, setAsked] = useState<Asked | null>(null)
+  const [asked, setAsked] = useState<Asked | null>(null), [asking, sure] = useState<Sure | null>(null)
   const [result, setResult] = useState<Loaded | null>(null), [updated, setUpdated] = useState<string | null>(null)
   const data = result?.data, unreadable = result?.unreadable ?? 0
   useEffect(() => watchData(setResult), [])
@@ -96,7 +96,7 @@ export function App() {
   // What is deleted while it is open closes with it.
   useEffect(() => {
     if (!data) return
-    const there = (w: Win) => w.mode === 'new' || (w.mode === 'journal' ? w.w.what !== 'read' || data.entries.some(e => e.id === (w.w as { entry: string }).entry) : (w.id === 'me' ? w.table === 'visions' : data[w.table].some(x => x.id === w.id)))
+    const there = (w: Win) => w.mode === 'new' || (w.mode === 'journal' ? w.w.what !== 'read' || (w.w.trash ? data.entryTrash : data.entries).some(e => e.id === (w.w as { entry: string }).entry) : (w.id === 'me' ? w.table === 'visions' : data[w.table].some(x => x.id === w.id)))
     setStack(s => (s.every(there) ? s : s.filter(there)))
   }, [data])
   useEffect(() => setStack([]), [page])
@@ -123,7 +123,7 @@ export function App() {
       if (sum.done < sum.total && then.total > 1 && then.done === then.total) celebrate(delay)
     }
     return {
-      data, unreadable, today, notify, go, points,
+      data, unreadable, today, notify, sure, go, points,
       view: (table, id, moving = false) => setStack(s => [...s, { mode: 'view', table, id, moving }]),
       edit: (table, id) => setStack(s => [...s, { mode: 'edit', table, id }]),
       create: (kind, preset = {}) => setStack(s => [...s, { mode: 'new', kind, preset }]),
@@ -182,6 +182,7 @@ export function App() {
             <Boundary key={`window ${stack.length}`} onError={() => { setStack([]); notify({ text: 'That window could not be shown. Nothing was deleted.' }) }}><Windows stack={stack} close={() => setStack([])} /></Boundary>
             {asked && <Guard table={asked.table} id={asked.id} onClose={() => setAsked(null)} onAnyway={() => { setAsked(null); finishLink(asked) }}
               onReview={() => { setAsked(null); setStack(s => { const top = s.at(-1), rest = top?.mode === 'view' && top.id === asked.id ? s.slice(0, -1) : s; return [...rest, { mode: 'view', table: asked.table, id: asked.id, moving: true }] }) }} />}
+            {asking && <SureAsk ask={asking} onClose={() => sure(null)} />}
             <Welcome />
           </AppContext>
         )}

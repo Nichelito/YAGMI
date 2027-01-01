@@ -241,6 +241,16 @@ export function ColorPick({ value, onPick }: { value: string; onPick: (hex: stri
   )
 }
 
+// ---- Small signs ----
+
+export const SIGNS = {
+  archive: 'M4 4.5h16v4H4zM5.5 8.5v11h13v-11M10 12.5h4', trash: 'M4.5 6.5h15M9.5 6.5v-2h5v2M6.5 6.5l.9 13h9.2l.9-13M10 10.5v5.5M14 10.5v5.5', copy: 'M8.5 8.5h11v11h-11zM15.5 8.5v-4h-11v11h4',
+  hide: 'M3 12s3.3-6 9-6 9 6 9 6-3.3 6-9 6-9-6-9-6ZM12 9.4a2.6 2.6 0 1 0 0 5.2 2.6 2.6 0 0 0 0-5.2M4.5 19.5l15-15', back: 'M8.5 5 4.5 9l4 4M4.5 9h9.5a5 5 0 0 1 0 10H9', dots: 'M5.5 12h.01M12 12h.01M18.5 12h.01',
+}
+/** A small button with a sign. Red is only for what deletes. */
+export const Sign = ({ sign, name, onClick, red = false, disabled = false }: { sign: keyof typeof SIGNS; name: string; onClick: () => void; red?: boolean; disabled?: boolean }) =>
+  <button type="button" className={`sign ${red ? 'danger-quiet' : ''}`} data-sign={sign} aria-label={name} title={name} disabled={disabled} onClick={onClick}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={SIGNS[sign]} /></svg></button>
+
 export const count = (n: number, unit: string) => `${n} ${unit}${n === 1 ? '' : 's'}`
 export const number = (n: number) => n.toLocaleString('en', { maximumFractionDigits: 2 })
 /** Reads a number typed with a comma or a point. Null if it isn't one. */

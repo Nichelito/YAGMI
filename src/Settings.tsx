@@ -4,7 +4,7 @@ import { playDone } from './feedback'
 import { desk } from './desktop'
 import { saveBackup } from './file'
 import { VaultPart, VersionPart } from './VaultSettings'
-import { clock, COLORS, parseTime, type Area } from './logic'
+import { clock, COLORS, EVENING, GRATITUDE, parseTime, SCORE, WINS, type Area } from './logic'
 import { useApp } from './app-context'
 import { paint } from './colors'
 import { EmojiPicker } from './EmojiPicker'
@@ -109,6 +109,11 @@ export function Settings() {
           {(prefs.from > 0 || prefs.to < 1440) && <button className="quiet" onClick={() => setPrefs({ from: 0, to: 1440 })}>Full day</button>}</div>
       </section>
       <Areas />
+      <section>
+        <h2>Journal</h2>
+        <p>What the Today page asks you in the evening, one after the other. You can always write all of them in the journal, too.</p>
+        {([[SCORE, 'Day Score'], [WINS, 'Wins'], [GRATITUDE, 'Gratitude']] as const).map(([id, name]) => <Check key={id} on={prefs.evening.includes(id)} onChange={on => setPrefs({ evening: EVENING.filter(t => (t === id ? on : prefs.evening.includes(t))) })}>{name}</Check>)}
+      </section>
       {prefs.palette.length > 0 && (
         <section>
           <h2>Your colours</h2>

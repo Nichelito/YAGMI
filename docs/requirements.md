@@ -27,8 +27,8 @@ Each screen has one job.
 | Structure | Vision | The life statement, and dreams with a picture and a story |
 | Structure | Goals | A number to reach by a date. Complete it, or go further with a next stage |
 | Structure | Habits | Add, arrange, fill in past days, streaks, totals and graphs |
-| Tools | Notes | Your own notes, last changed first, pinned ones on top. Simple formatting. The filter also shows those of tasks, projects, goals, habits or visions, the archive and the trash |
-| Tools | Journal | Entries that answer the questions of a template. Two earlier sentences on top, squares for the last 18 weeks, and a list to filter, sort, group and search |
+| Tools | Notes | Your own notes, last changed first, pinned ones on top. Simple formatting. The filter also shows those of tasks, projects, goals, habits or visions. Archive and trash are below the search |
+| Tools | Journal | Entries that answer the questions of a template. Two earlier sentences on top, squares for the last 18 weeks, and a list to filter, sort, group and search, with an archive and a trash |
 | Top right | Settings | Name, theme, dates and times, areas, colours, menu, backup |
 
 Across the app: a press opens an item and shows what it is linked to, a right-click (or holding, on a phone) edits it. Projects, Tasks, Goals, Habits and Journal share one bar to filter, sort, group and save views. Dark and light theme, emoji with search, sound in three levels, animation that can be turned off, works offline after the first visit.
@@ -64,13 +64,15 @@ The order of work is in [handoff.md](handoff.md).
 - **Views:** groups of rules joined by "or where", rules in a group joined by "and". Today follows the sorting and grouping of Habits, not its filters. An own order can only be dragged while sorting by it. Dragging to another group changes what that group stands for.
 - **Notes** are records of their own, linked to at most one item. An item can have several. The first line is the title, and has a field of its own. Title, bold, italic, lists, checklists and links, nothing more: no folders, tags, pictures or links between notes. Pinning and archiving don't count as a change.
 - **Archive and trash:** notes on something finished, reached, achieved or ended go to the archive by themselves, and come back when it is reopened. Archiving and putting back also work by hand, and then that counts. Deleted notes, and notes on something deleted, stay in the trash for 30 days.
-- **Journal:** one entry of each type for a day, today or earlier. Entries sort by the day they are about. Left click reads, right-click edits. An entry can only be completed when its mandatory fields are filled. Until then it is saved and marked incomplete. An entry without a word isn't kept, unless it was completed.
+- **Journal:** one entry of each type for a day, today or earlier. Entries sort by the day they are about. Left click reads, right-click edits. An entry can only be completed when its mandatory fields are filled. Until then it is saved and marked incomplete. An entry without a word isn't kept, unless it was completed. Mandatory fields carry a red *. Every entry shows the colour of its type.
+- **Archive and trash of the journal:** only by hand. Archived entries still count everywhere. Entries in the trash count nowhere, and are gone after 30 days. Restoring never overwrites a newer entry of the same day.
+- **Types** are the templates to choose from. Day Score, Wins, Gratitude and Analog are always on top and can only be hidden. The others can be hidden or deleted for good, and what was written with them stays. All can be duplicated, which copies everything but title and emoji, and dragged into an own order within their part. Only the original four feed Today, the Dashboard and the quotes.
 - **Templates** have a title, and if wanted a subtitle and a description, then at least one question with at least one field, text or number. Changing one never touches entries that exist, except for emoji and colour.
-- **Day Score:** 1 to 5, shown as five emojis that change every day. Before 17:00 Today only offers it, from then on it asks. Afterwards come Wins and Gratitude, with one note, three notes, then a whole run. Any day with a score counts on the Dashboard, and days without one are left out.
+- **Day Score:** 1 to 5. On Today these are five emojis that change every day, everywhere else a number. Before 17:00 Today only offers it, from then on it asks. Afterwards come Wins and Gratitude, with one note, three notes, then a whole run. Settings decides which of the three are asked. Any day with a score counts on the Dashboard, and days without one are left out.
 - **Quotes from oneself:** on top of the journal, one sentence from earlier Wins and one from earlier Gratitude. Complete entries only. They change when the app starts and every two hours.
 - **Today's title** is a random sentence with the user's name, the same until the app starts again or a new day begins.
 - **Sounds:** none, minimalist (only for what gets done) or full (also quiet ones for menus, buttons, opening, dragging and deleting). Full is the standard.
-- **Anything that deletes is red.** Examples in name fields change every time, and don't repeat until all were shown.
+- **Anything that deletes is red,** and whatever can't be taken back asks first. Examples in name fields change every time, and don't repeat until all were shown.
 - **Overdue tasks** move along to today. The days they were left open are remembered, so past days stay honest.
 - **Balance wheel:** the share of planned habits kept in each area over the last 30 days. Nice-tos can add up to 10 points.
 - **Crescendo:** ticks close together each play the next note. After a pause, the day's climb is replayed up to the new note.

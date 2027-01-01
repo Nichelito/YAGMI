@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { desk } from './desktop'
-import { NOTE_KINDS, PLAIN, readQuery, READY, setCalendar, type ListKind, type NoteKind, type Query, type SavedView, type TaskSort } from './logic'
+import { EVENING, NOTE_KINDS, PLAIN, readQuery, READY, setCalendar, type ListKind, type NoteKind, type Query, type SavedView, type TaskSort } from './logic'
 
 // How the app looks and behaves on this device. Kept outside the database so that it is known before the first paint.
 export type BarMode = 'all' | 'habits' | 'split'
@@ -41,12 +41,16 @@ export interface Prefs {
   columns: Column[]
   /** Which notes the Notes page shows. */
   notes: NoteKind[]
+  /** The order of the journal's types, as it was arranged. */
+  types: string[]
+  /** What the evening asks for on the Today page. */
+  evening: string[]
   /** Is the list next to an open note? */
   noteList: boolean
 }
 const DEFAULTS: Prefs = {
   theme: 'dark', weekStart: 1, hours: 24, from: 0, to: 1440, bar: 'all', sound: 'full', motion: true, sort: 'due', view: 'week', split: 'side',
-  palette: [], menu: MENU, welcomed: false, lists: {} as Prefs['lists'], columns: ['due', 'priority', 'area', 'project'], notes: ['own'], noteList: true,
+  palette: [], menu: MENU, welcomed: false, lists: {} as Prefs['lists'], columns: ['due', 'priority', 'area', 'project'], notes: ['own'], types: [], evening: EVENING, noteList: true,
 }
 
 const KEY = 'yagmi-prefs'
@@ -88,6 +92,8 @@ export function clean(raw: unknown): Prefs {
   p.notes = p.notes.filter(k => NOTE_KINDS.includes(k))
   // Before there was a filter, one's own notes were always shown.
   if (!('noteList' in r) && !p.notes.includes('own')) p.notes = ['own', ...p.notes]
+  p.types = [...new Set(p.types.filter(t => typeof t === 'string'))]
+  p.evening = EVENING.filter(t => p.evening.includes(t))
   p.palette = p.palette.filter(c => /^#[0-9a-f]{6}$/i.test(c))
   if (p.theme !== 'light') p.theme = 'dark'
   if (r.sound === false) p.sound = 'none'

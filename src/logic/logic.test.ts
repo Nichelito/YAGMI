@@ -3,7 +3,7 @@ import {
   activity, addDays, anchorFor, areaScores, attention, clock, columns, dateSpan, daySummary, DEFAULT_AREAS, fedBy, fireDays, goalState, GREY, habitRate, isSlot, levelFor, longDate, lookOf,
   momentum, nameDay, newer, ownOf, parseBackup, parseTime, readable, placed, quarterFrom, range, replan, ruleOn, setCalendar, setFeed, standing, streak, tasksOn, toggled, total, trendOf, visionOf, weekNumber, weekOf, withRule,
   chooseFrog, feedsNow, firstUp, isFrog, groupChange, unlinked, relinked, conditions, frogDone, frogOf, goalSeries, grouped, matches, nextStage, openUnder, PLAIN, READY, readQuery, sorted, valuesOf,
-  ANALOG, BUILT_IN, canComplete, draftOf, isBlank, isComplete, journalFiles, noteFiles, noteLines, openFields, ownerOf, placeOf, plainText, quotes, SCORE, scoreEmojis, scores, smooth, templatesFrom, VERSION, WINS,
+  ANALOG, arranged, BUILT_IN, canComplete, copyOf, draftOf, isBlank, isComplete, journalFiles, noteFiles, noteLines, openFields, ownerOf, placeOf, plainText, quotes, SCORE, scoreEmojis, scores, smooth, templatesFrom, VERSION, WINS,
   type Checkin, type Condition, type Data, type Entry, type Every, type Goal, type GoalLog, type Habit, type Level, type Measure, type Rule, type Task, type Vision,
 } from '.'
 
@@ -25,7 +25,7 @@ const goal = (over: Partial<Goal> = {}): Goal => ({
   id: 'g', name: 'Pages', visionId: null, override: false, icon: '', color: '', areaId: null, unit: 'pages', from: 0, target: 1000, createdDay: '2026-03-01', due: '2026-06-09', doneDay: null, doneValue: null, stages: [], ...stamp, ...over,
 })
 const log = (day: string, value: number, fed = 0): GoalLog => ({ id: `g:${day}`, goalId: 'g', day, value, fed, ...stamp })
-const data = (over: Partial<Data> = {}): Data => ({ areas: DEFAULT_AREAS, visions: [], habits: [], pastHabits: [], checkins: [], tasks: [], goals: [], goalLogs: [], profile: null, notes: [], templates: [], entries: [], ...over })
+const data = (over: Partial<Data> = {}): Data => ({ areas: DEFAULT_AREAS, visions: [], habits: [], pastHabits: [], checkins: [], tasks: [], goals: [], goalLogs: [], profile: null, notes: [], templates: [], entries: [], entryTrash: [], ...over })
 const sets: Measure = { unit: 'sets', target: 12, levels: { min: 6, bonus: 15 }, per: 'time' }
 const last = (h: Habit[], c: Checkin[], today: string) => momentum(h, c, today).at(-1)!.value
 const tenDays = range('2026-03-01', '2026-03-10').map(d => tick(d))
@@ -455,11 +455,18 @@ describe('journal', () => {
   it('makes files any program can read, one name each', () => {
     const files = journalFiles([entry(), entry({ id: '2', name: 'a/b: "c"', answers: {}, done: false }), entry({ id: '3', name: 'Ab "C"', createdAt: 2 })])
     expect(Object.keys(files)).toEqual(['20260305-DayScore.md', '20260305-AbC.md', '20260305-AbC 2.md'])
-    expect(files['20260305-DayScore.md']).toContain('# ⭐ Day Score\n\nThursday, March 5 2026\n\n## On a scale of 1 to 5, how would you score your day?\n\n> In a few words')
+    expect(files['20260305-DayScore.md']).toContain('# 📆 Day Score\n\nThursday, March 5 2026\n\n## On a scale of 1 to 5, how would you score your day?\n\n> In a few words')
     expect([files['20260305-DayScore.md'].includes('\n\n4 / 5\n'), files['20260305-AbC.md'].includes('(incomplete)')]).toEqual([true, true])
     const note = (text: string, createdAt: number) => ({ id: text, text, pinned: false, createdAt, editedAt: 1, link: null, archived: null, trashed: null, ...stamp })
     expect(noteFiles([{ note: note('Ideas\n- **one**', 1), archived: false, on: '' }, { note: note('ideas', 2), archived: false, on: '' }, { note: note('../x', 3), archived: true, on: 'On the goal “Pages”' }]))
       .toEqual({ 'Ideas.md': '# Ideas\n\n- **one**\n', 'ideas 2.md': '# ideas\n\n\n', 'Archive/x.md': '# ../x\n\n_On the goal “Pages”_\n\n\n' })
+  })
+  it('leaves the trash out of the files, and puts the archive in a folder', () => expect(Object.keys(journalFiles([entry(), entry({ id: '2', day: D(6), archived: true }), entry({ id: '3', day: D(7), trashed: 5 })]))).toEqual(['20260305-DayScore.md', 'Archive/20260306-DayScore.md']))
+  it('hides any type, deletes only those the app can do without, and keeps an order of one’s own', () => {
+    const all = templatesFrom([{ ...of(WINS), hidden: true }, { ...of(SCORE), deleted: true }, { ...of('scan'), deleted: true }])
+    expect([all.find(t => t.id === WINS)!.hidden, all.some(t => t.id === SCORE), all.some(t => t.id === 'scan')]).toEqual([true, true, false])
+    expect(arranged(all, ['dream', WINS, 'gone']).slice(0, 3).map(t => t.id)).toEqual(['dream', WINS, SCORE])
+    expect(copyOf(of('scis'), 'new', 9)).toMatchObject({ id: 'new', name: '', icon: '📓', color: of('scis').color, subtitle: of('scis').subtitle, questions: of('scis').questions, createdAt: 9 })
   })
   it('filters, sorts and groups by the day an entry is about', () => {
     const all = [entry({ id: 'a', day: D(5), createdAt: 9 }), entry({ id: 'b', day: D(9), done: false }), entry({ id: 'c', day: '2026-01-02', templateId: 'gone', name: 'Old one' })], d = data({ entries: all, templates: templatesFrom([]) })
@@ -490,6 +497,11 @@ describe('backup', () => {
   it('reads a backup from before the journal', () => {
     const { templates: _, entries: __, notes, ...before } = full(), old = notes.map(({ archived: _, trashed: __, ...n }) => n)
     expect(parseBackup(file(5, { ...before, notes: old })).tables).toEqual({ ...full(), templates: [], entries: [] })
+  })
+  it('reads a backup from before the journal had an archive, and turns the star into a calendar', () => {
+    const { entries, templates, ...rest } = full(), old = entries.map(({ archived: _, trashed: __, ...e }) => e), star = [{ ...templates[0], icon: '⭐' }, { ...templates[0], id: 'mine', icon: '⭐' }]
+    const { tables } = parseBackup(file(6, { ...rest, entries: old, templates: star }))
+    expect([tables.entries, tables.templates.map(t => (t as unknown as { icon: string }).icon)]).toEqual([entries, ['📆', '⭐']])
   })
   it('puts the soonest due first, then the most important, then the first added', () => {
     const t = (id: string, x: object) => ({ ...task(), id, day: null, priority: 0, doneDay: null, start: null, ...x }) as Task

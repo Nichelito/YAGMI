@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { openUnder } from './logic'
-import { useApp, type Kind, type Preset, type Table } from './app-context'
+import { useApp, type Kind, type Preset, type Sure, type Table } from './app-context'
 import { FurtherForm, GoalForm } from './GoalForm'
 import { HabitForm } from './HabitForm'
 import { JournalWindow, type JournalWin } from './JournalWindows'
@@ -34,6 +34,19 @@ export function Guard({ table, id, onReview, onAnyway, onClose }: { table: 'goal
       <h2>{n === 1 ? 'One open item still serves' : `${n} open items still serve`} this {table === 'goals' ? 'goal' : 'vision'}</h2>
       <p>If you complete it now, {n === 1 ? 'it' : 'they'} will be unlinked. We recommend moving {n === 1 ? 'it' : 'them'} first.</p>
       <div className="dialog-actions"><button className="quiet" onClick={onAnyway}>Complete anyway</button><button className="secondary" onClick={onClose}>Cancel</button><button className="primary" autoFocus onClick={onReview}>Review {n === 1 ? 'it' : 'them'}</button></div>
+    </dialog>
+  )
+}
+
+/** Asks before something is gone for good. */
+export function SureAsk({ ask: a, onClose }: { ask: Sure; onClose: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null)
+  useEffect(() => { ref.current!.showModal() }, [])
+  return (
+    <dialog ref={ref} className="ask sure" aria-label={a.title} onCancel={e => { e.preventDefault(); onClose() }}>
+      <h2>{a.title}</h2>
+      <p>{a.text}</p>
+      <div className="dialog-actions"><button className="secondary" autoFocus onClick={onClose}>Cancel</button><button className="destroy" onClick={() => { onClose(); a.run() }}>{a.yes}</button></div>
     </dialog>
   )
 }

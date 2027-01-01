@@ -15,7 +15,8 @@ const again = async () => { const v = new Vault(dir, now); return { v, ...(await
 beforeEach(async () => { home = await mkdtemp(path.join(tmpdir(), 'vault-')); dir = path.join(home, 'My life'); time = new Date(2026, 11, 31, 10).getTime() })
 
 it('knows the same data as the app', () => { expect([...TABLES].sort()).toEqual([...APP_TABLES].sort()); expect(VERSION).toBe(APP_VERSION) })
-it('brings old data up to date the same way as the app', () => { const old = () => ({ notes: [{ id: 'n', text: 'x' }], tasks: [{ id: 't' }] }); expect(upgrade(5, old())).toMatchObject(appUpgrade(5, old())) })
+it('brings old data up to date the same way as the app', () => { const old = () => ({ notes: [{ id: 'n', text: 'x' }], tasks: [{ id: 't' }] }); expect(upgrade(5, old())).toMatchObject(appUpgrade(5, old()))
+  const six = () => ({ ...old(), templates: [{ id: 'day-score', icon: '⭐' }, { id: 'x', icon: '⭐' }], entries: [{ id: 'e', day: '2026-01-01' }] }); expect(upgrade(6, six())).toEqual(appUpgrade(6, six())); expect(upgrade(6, six()).entries[0]).toMatchObject({ archived: false, trashed: null }) })
 it('gives back what was put in, in files that can be read', async () => {
   const v = await make({ tasks: [row('a')], images: [{ id: 'pic', updatedAt: 1, deleted: false, data: DOT }] })
   await v.write('tasks', text([row('a'), row('é "b"')]))
@@ -122,12 +123,12 @@ it('saves many changes at once in order', async () => {
 it('opens a vault from before the journal, after keeping a copy of it', async () => {
   const v = await make({ notes: [row('n', 1, { text: 'Hello', pinned: false, createdAt: 1, editedAt: 1, link: null })], tasks: [row('a')] })
   const about = path.join(dir, 'yagmi.json')
-  await writeFile(about, (await readFile(about, 'utf8')).replace(/"version": ?6/, '"version": 5'))
+  await writeFile(about, (await readFile(about, 'utf8')).replace(/"version": ?7/, '"version": 5'))
   for (const t of ['templates', 'entries']) await rm(path.join(dir, 'data', `${t}.json`), { force: true })
   const { tables } = await again()
   expect([tables.notes[0], tables.tasks[0].id, tables.templates, tables.entries]).toMatchObject([{ text: 'Hello', archived: null, trashed: null }, 'a', [], []])
-  expect(JSON.parse(await readFile(about, 'utf8')).version).toBe(6)
-  const copy = (await v.copies()).find(c => c.includes('before version 6')), kept = JSON.parse(await readFile(path.join(dir, 'copies', `${copy}.json`), 'utf8'))
+  expect(JSON.parse(await readFile(about, 'utf8')).version).toBe(7)
+  const copy = (await v.copies()).find(c => c.includes('before version 7')), kept = JSON.parse(await readFile(path.join(dir, 'copies', `${copy}.json`), 'utf8'))
   expect([kept.version, kept.notes[0].text]).toEqual([5, 'Hello'])
   // And the way back to that copy.
   const now2 = await again(); await now2.v.write('notes', text([])); await now2.v.goBack(copy)
@@ -150,4 +151,11 @@ it('writes notes and journal as text files, and never touches files of others', 
   expect([(await readdir(at('notes'))).includes('A.md'), await read('journal/20260305-Wins.md')]).toEqual([false, 'more'])
   for (const bad of ['../x.md', 'x.txt', '.md', 'Archive/../../x.md']) await expect(w.writeTexts('notes', { [bad]: 'x' })).rejects.toBeTruthy()
   await expect(w.writeTexts('data', { 'x.md': 'x' })).rejects.toBeTruthy()
+})
+it('opens a vault with a journal from before the archive, and refuses a damaged one', async () => {
+  await make({ entries: [row('wins:2026-01-01', 1, { answers: { win1: 'x' } })], templates: [row('day-score', 1, { icon: '⭐' })] })
+  const about = path.join(dir, 'yagmi.json'), old = (await readFile(about, 'utf8')).replace(/"version": ?7/, '"version": 6'), file = path.join(dir, 'data', 'entries.json'), good = await readFile(file, 'utf8')
+  await writeFile(about, old); await rm(file); await expect(again()).rejects.toMatchObject({ vault: 'damaged' }); await writeFile(file, good)
+  const { tables } = await again()
+  expect([tables.entries[0], tables.templates[0].icon]).toMatchObject([{ answers: { win1: 'x' }, archived: false, trashed: null }, '📆'])
 })

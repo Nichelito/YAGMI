@@ -14,7 +14,7 @@ const path = require('node:path')
 const crypto = require('node:crypto')
 
 const TABLES = ['areas', 'visions', 'images', 'profile', 'habits', 'checkins', 'tasks', 'goals', 'goalLogs', 'notes', 'templates', 'entries']
-const VERSION = 6
+const VERSION = 7
 const OWN = ['yagmi.json', 'settings.json', 'data', 'pictures', 'copies', 'notes', 'journal']
 const DAYS = 14
 const TABLES_5 = TABLES.filter(t => t !== 'templates' && t !== 'entries')
@@ -40,7 +40,8 @@ function rowsIn(text, file) {
 }
 /** Brings data from an earlier version to this one. The same is written in src/logic/backup.ts, and a test compares them. */
 function upgrade(version, d) {
-  if (version < 6) d = { ...d, notes: d.notes.map(n => ({ archived: null, trashed: null, ...n })), templates: [], entries: [] }
+  if (version < 6) d = { ...d, notes: d.notes.map(n => ({ archived: null, trashed: null, ...n })), templates: d.templates ?? [], entries: d.entries ?? [] }
+  if (version < 7) d = { ...d, entries: d.entries.map(e => ({ archived: false, trashed: null, ...e })), templates: d.templates.map(t => (t.id === 'day-score' && t.icon === '⭐' ? { ...t, icon: '📆' } : t)) }
   return d
 }
 /** Two versions of the same table become one. The latest edit of each entry wins. */
@@ -121,12 +122,12 @@ class Vault {
   async convert(about) {
     const had = (await fs.readdir(this.at('data'))).filter(f => TABLES.includes(path.parse(f).name) && f.endsWith('.json')).map(f => path.parse(f).name), old = {}
     for (const t of had) old[t] = rowsIn(await fs.readFile(this.file(t), 'utf8'), `data/${t}.json`)
-    for (const t of TABLES_5) if (!old[t]) throw trouble('damaged', `data/${t}.json`)
+    for (const t of about.version < 6 ? TABLES_5 : TABLES) if (!old[t]) throw trouble('damaged', `data/${t}.json`)
     const [day, time] = this.stamp().split(' ')
     await put(this.at('copies', `${day} before version ${VERSION} ${time}.json`), JSON.stringify({ app: 'yagmi', version: about.version, exportedAt: this.now().toISOString(), ...old }))
     // What was already converted when it was interrupted stays.
     const now = upgrade(about.version, old)
-    for (const t of TABLES) await put(this.file(t), lines(['templates', 'entries'].includes(t) && old[t] ? old[t] : now[t]))
+    for (const t of TABLES) await put(this.file(t), lines(now[t]))
     await put(this.at('yagmi.json'), `${JSON.stringify({ ...about, version: VERSION }, null, 2)}\n`)
   }
   async read(table) {
@@ -196,7 +197,7 @@ class Vault {
       const listed = this.at('data', 'files.json'), wrote = this.texts ??= await fs.readFile(listed, 'utf8').then(JSON.parse).catch(() => ({})), before = { ...wrote[folder] }, now = {}
       const mark = text => crypto.createHash('sha1').update(text).digest('hex'), own = f => this.at(folder, ...f.split('/'))
       if (Object.entries(files).every(([f, text]) => before[f] === mark(text)) && Object.keys(before).every(f => f in files)) return
-      await fs.mkdir(this.at(folder, ...(folder === 'notes' ? ['Archive'] : [])), { recursive: true })
+      await fs.mkdir(this.at(folder, 'Archive'), { recursive: true })
       for (const f of Object.keys(before)) if (!(f in files) && await fs.readFile(own(f), 'utf8').then(mark).catch(missing) === before[f]) await fs.rm(own(f))
       for (const [f, text] of Object.entries(files)) {
         if (!/^(Archive\/)?[^/\\]+\.md$/.test(f) || path.parse(f).name.startsWith('.')) throw trouble('not a note')

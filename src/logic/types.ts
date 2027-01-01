@@ -110,15 +110,21 @@ export interface Field { id: string; kind: 'text' | 'number'; label: string; req
 export interface Question { id: string; text: string; hint: string; more: string; fields: Field[] }
 /** What a kind of journal entry asks. The ones that come with the app can be hidden, never deleted. */
 export interface Template extends Synced { name: string; subtitle: string; description: string; icon: string; color: string; order: number; hidden: boolean; createdAt: number; questions: Question[] }
-/** One entry. There is one of each kind for a day, and `day` is the day it is about. */
-export interface Entry extends Synced { templateId: string; day: string; createdAt: number; name: string; icon: string; color: string; questions: Question[]; answers: Record<string, string | number>; done: boolean }
+/** One entry. There is one of each kind for a day, not counting the trash, and `day` is the day it is about. */
+export interface Entry extends Synced { templateId: string; day: string; createdAt: number; name: string; icon: string; color: string; questions: Question[]; answers: Record<string, string | number>; done: boolean
+  /** Put away by hand. It still counts everywhere. */
+  archived: boolean
+  /** When it was thrown away. Then it counts nowhere, and is gone for good after 30 days. */
+  trashed: number | null
+}
 
 export interface Data {
   notes: Note[]
   /** All of them, hidden ones too. */
   templates: Template[]
-  /** The latest day first. */
+  /** The latest day first. Without the trash. */
   entries: Entry[]
+  entryTrash: Entry[]
   areas: Area[]
   visions: Vision[]
   goals: Goal[]

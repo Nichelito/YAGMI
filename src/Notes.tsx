@@ -19,7 +19,7 @@ const SCREENFUL = 100
 
 /** One note. It saves itself while you type. */
 function Editor({ note: n, owner, place, onClose, onLeave }: { note: Note; owner: Owner | null; place: NotePlace; onClose: () => void; onLeave: (did: string, undo: () => void, work: () => Promise<unknown>) => void }) {
-  const { noteList } = usePrefs(), waiting = useRef<number | undefined>(undefined), now = useRef(n.text), saved = useRef(n.text), gone = useRef(false)
+  const { sure } = useApp(), { noteList } = usePrefs(), waiting = useRef<number | undefined>(undefined), now = useRef(n.text), saved = useRef(n.text), gone = useRef(false)
   const flush = () => { clearTimeout(waiting.current); if (!gone.current && now.current !== saved.current) { const before = saved.current, text = (saved.current = now.current); void writeNote(n.id, text).catch(e => { if (saved.current === text) saved.current = before; throw e }) } }
   useEffect(() => {
     addEventListener('pagehide', flush)
@@ -33,7 +33,7 @@ function Editor({ note: n, owner, place, onClose, onLeave }: { note: Note; owner
     }
   }, [])
   const leave = (did: string, undo: () => void, work: () => Promise<unknown>) => { flush(); if (!now.current.trim()) return onClose(); gone.current = true; onLeave(did, undo, work) }
-  const erase = () => leave('', () => {}, () => eraseNotes([n]))
+  const erase = () => sure({ title: 'Delete this note for good?', text: `“${noteLines(n.text).title}” will be gone. There is no way to get it back.`, yes: 'Delete for good', run: () => leave('', () => {}, () => eraseNotes([n])) })
   return (
     <section className="note-editor">
       <div className="note-tools">
@@ -55,7 +55,7 @@ function Editor({ note: n, owner, place, onClose, onLeave }: { note: Note; owner
 }
 
 export function Notes() {
-  const { data, today, notify } = useApp(), { notes: shown, noteList } = usePrefs()
+  const { data, today, notify, sure } = useApp(), { notes: shown, noteList } = usePrefs()
   const [open, setOpen] = useState<string | null>(null), [search, setSearch] = useState(''), [place, setPlace] = useState<NotePlace>('notes'), [most, setMost] = useState(SCREENFUL)
   useEffect(() => setMost(SCREENFUL), [search, place, shown])
   const words = search.trim().toLowerCase().split(/\s+/).filter(Boolean)
@@ -68,20 +68,15 @@ export function Notes() {
   const narrowed = shown.length !== 1 || shown[0] !== 'own'
   return (
     <div className="notes" data-open={!!now} data-wide={!noteList && !!now}>
-      <div className="page-head"><h1>{place === 'notes' ? 'Notes' : place === 'archive' ? 'Archive' : 'Trash'}</h1><button className="primary" onClick={add}>New note</button></div>
+      <div className="page-head"><h1>Notes</h1><button className="primary" onClick={add}>New note</button></div>
       <div className="notes-body">
         <aside>
           <div className="note-search">
             <label className="search"><Icon d="M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13M15.5 15.5 20 20" /><input className="text" type="search" value={search} onChange={e => setSearch(e.target.value)} placeholder="Search" aria-label="Search notes" /></label>
-            <PopButton label="Filter" className={`note-tool ${narrowed || place !== 'notes' ? 'on' : ''}`} panel="editor-pop note-filter" button={<Icon d="M4 5.5h16l-6.2 7.2v5.1l-3.6 1.7v-6.8z" />}>{close => (
-              <>
-                <Choice label="Where to look" value={place} options={PLACES} onPick={p => { go(p); if (p !== 'notes') close() }} />
-                {place === 'notes' && <div className="notes-show">{NOTE_KINDS.map(k => <Check key={k} on={shown.includes(k)} onChange={on => setPrefs({ notes: NOTE_KINDS.filter(x => (x === k ? on : shown.includes(x))) })}>{KINDS[k]}</Check>)}</div>}
-              </>
-            )}</PopButton>
+            {place === 'notes' && <PopButton label="Filter" className={`note-tool ${narrowed ? 'on' : ''}`} panel="editor-pop note-filter" button={<Icon d="M4 5.5h16l-6.2 7.2v5.1l-3.6 1.7v-6.8z" />}>{() => <div className="notes-show">{NOTE_KINDS.map(k => <Check key={k} on={shown.includes(k)} onChange={on => setPrefs({ notes: NOTE_KINDS.filter(x => (x === k ? on : shown.includes(x))) })}>{KINDS[k]}</Check>)}</div>}</PopButton>}
           </div>
-          {place !== 'notes' && <div className="note-place"><button className="quiet" onClick={() => go('notes')}>‹ Back to notes</button>{place === 'trash' && here.length > 0 && <button className="quiet danger-quiet" onClick={() => { setOpen(null); void eraseNotes(here.map(x => x.n)); notify({ text: `${count(here.length, 'note')} deleted for good` }) }}>Empty the trash</button>}</div>}
-          {place === 'trash' && <p className="hint">Notes stay here for {TRASH_DAYS} days.</p>}
+          <div className="places"><Choice label="Where to look" value={place} options={PLACES} onPick={go} />
+            {place === 'trash' && <p className="hint">Notes stay here for {TRASH_DAYS} days.</p>}{place === 'trash' && here.length > 0 && <button className="quiet danger-quiet" onClick={() => sure({ title: 'Empty the trash?', text: `${count(here.length, 'note')} will be deleted for good. There is no way to get ${here.length === 1 ? 'it' : 'them'} back.`, yes: 'Delete for good', run: () => { setOpen(null); void eraseNotes(here.map(x => x.n)); notify({ text: `${count(here.length, 'note')} deleted for good` }) } })}>Empty the trash</button>}</div>
           <ul className="note-list">
             {list.slice(0, most).map(({ n, owner }) => { const { title, more } = noteLines(n.text), left = n.trashed === null ? 0 : Math.max(1, TRASH_DAYS - daysBetween(dayKey(new Date(n.trashed)), today)); return (
               <li key={n.id}><button aria-current={n.id === open || undefined} onClick={() => setOpen(n.id)}><strong>{title}</strong>{more && <span>{more}</span>}<small>{[n.trashed === null ? nameDay(dayKey(new Date(n.editedAt)), today) : `${count(left, 'day')} left`, owner && `${owner.icon} ${owner.name}`.trim()].filter(Boolean).join(' · ')}</small></button>

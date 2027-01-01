@@ -48,17 +48,21 @@ const VALID: Record<TableName, (r: Raw) => boolean> = {
   notes: n => str(n.text) && bool(n.pinned) && num(n.createdAt) && num(n.editedAt) && orNull(l => obj(l) && ['visions', 'goals', 'habits', 'tasks'].includes(l.table as string) && str(l.id))(n.link) &&
     orNull(bool)(n.archived) && orNull(num)(n.trashed),
   templates: t => str(t.name) && str(t.subtitle) && str(t.description) && str(t.icon) && color(t.color) && num(t.order) && bool(t.hidden) && num(t.createdAt) && asks(t.questions),
-  entries: e => str(e.templateId) && day(e.day) && num(e.createdAt) && str(e.name) && str(e.icon) && color(e.color) && bool(e.done) && asks(e.questions) && obj(e.answers) && Object.values(e.answers).every(v => str(v) || num(v)),
+  entries: e => str(e.templateId) && day(e.day) && num(e.createdAt) && str(e.name) && str(e.icon) && color(e.color) && bool(e.done) && asks(e.questions) && obj(e.answers) && Object.values(e.answers).every(v => str(v) || num(v)) &&
+    bool(e.archived) && orNull(num)(e.trashed),
   goalLogs: l => str(l.goalId) && day(l.day) && num(l.value) && num(l.fed),
 }
 /** Is this an entry the app can work with? Anything else could stop a whole page from showing. */
 export const readable = (table: TableName, r: unknown): boolean => base(r) && VALID[table](r)
 
 /** The version of the data. The first ones were only for trying things out, and are no longer read. */
-export const VERSION = 6
+export const VERSION = 7
 /** Brings data from an earlier version to this one. The same is written in desktop/vault.cjs, and a test compares them. */
 export function upgrade(version: number, d: Raw): Raw {
-  if (version < 6) d = { ...d, notes: Array.isArray(d.notes) ? d.notes.map(n => (obj(n) ? { archived: null, trashed: null, ...n } : n)) : d.notes, templates: [], entries: [] }
+  const each = (rows: unknown, f: (r: Raw) => Raw) => (Array.isArray(rows) ? rows.map(r => (obj(r) ? f(r) : r)) : rows)
+  if (version < 6) d = { ...d, notes: each(d.notes, n => ({ archived: null, trashed: null, ...n })), templates: d.templates ?? [], entries: d.entries ?? [] }
+  // The star was what the Day Score came with. Now that is a calendar.
+  if (version < 7) d = { ...d, entries: each(d.entries, e => ({ archived: false, trashed: null, ...e })), templates: each(d.templates, t => (t.id === 'day-score' && t.icon === '⭐' ? { ...t, icon: '📆' } : t)) }
   return d
 }
 /** Reads a backup file. Throws if it isn't one, before anything is written. */

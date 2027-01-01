@@ -1,6 +1,6 @@
 # Handoff
 
-Written on January 1, 2027, for whoever continues this project, human or AI. The code it describes is version 0.3.1. The release with the journal was 0.3.0.
+Written on January 1, 2027, for whoever continues this project, human or AI. The code it describes is version 0.4.0.
 
 Read this first, then [requirements.md](requirements.md), which holds the screens, the rules and the decisions. When something changes, update these two files, so that they stay true.
 
@@ -8,7 +8,7 @@ The previous AI wrote both the code and this document. Take what is said here ab
 
 ## The plan, in this order
 
-The owner of the project, Nichelito, set this sequence. **The next step is step 4,** starting with what Nichelito says about 0.3.0 (the journal, the new notes, sounds, and updating with one press).
+The owner of the project, Nichelito, set this sequence. **The next step is step 4,** starting with what Nichelito says about 0.4.0 (colours, archive and trash in the journal, and types to hide, duplicate, delete and arrange).
 
 ### 1. Full audit of the code: done
 
@@ -53,12 +53,13 @@ How it came to be:
 | 0.2.0 | The Linux app |
 | 0.3.0 | The journal with templates, the Day Score, notes with formatting, an archive and a trash, several notes on one item, sounds in three levels, changing examples, red delete buttons, updates with one press |
 | 0.3.1 | Says once that the app was updated. Made to try the update with one press from 0.3.0 |
+| 0.4.0 | After Nichelito tried 0.3.1 and confirmed everything, one-press update and sounds included: archive and trash for journal entries, colours in the list, signs on hover, types that can be duplicated, hidden, deleted and dragged, a red * on mandatory fields, warnings before anything is gone for good |
 
 ### What was tested, and what wasn't
 
 Tested in Chrome, on a computer and at phone size: every feature, both themes, working offline, moving a backup to another browser, updating from the version before with data in it, failed saves, unreadable entries, and five years of data on a slowed down computer.
 
-Never tested: Firefox, Safari, a real phone and screen readers. No sound was ever heard by the AI that made it: the tests only count the notes that are played. Nichelito confirmed the frog.
+Never tested: Firefox, Safari, a real phone and screen readers. No sound was ever heard by the AI that made it: the tests only count the notes that are played. Nichelito confirmed them on a real Linux Mint.
 
 ## What Nichelito said about the frog release
 
@@ -76,13 +77,19 @@ What was agreed for 0.3.0, and the reasons.
 - **The journal is not part of Notes.** It has its own page under Tools. Its entries sort by the day they are about, never by when they were written or changed.
 - **The texts of the templates are Nichelito's, word for word** (Wins, 3-FR, Dream, Free, SCAN and SCIS). That was called extremely important, so they only change when Nichelito asks. Only the texts of Day Score, Gratitude and Analog were written by the AI. They are all in `src/logic/journal.ts`.
 - **An entry keeps its own copy of the questions.** Changing a template changes later entries only. The emoji and the colour always follow the template.
-- **Four templates can't be deleted, and only their emoji and colour change:** Day Score, Wins, Gratitude and Analog, because other parts of the app build on them. Deleting another one that came with the app hides it, and the type list has a way to bring it back.
+- **Day Score, Wins, Gratitude and Analog can be hidden, never deleted,** because other parts of the app build on them. Only their emoji and colour change. They always sit above the line in the list of types. Every other type, also those that came with the app, can be hidden or deleted for good, after a warning.
+- **Hiding a type only takes it off that list.** Whether Today asks for Day Score, Wins and Gratitude is set in Settings. Nichelito decided against linking the two.
+- **The emojis of the Day Score are only on Today.** Everywhere else it is a number. In the list and on the Dashboard they were clutter.
+- **Archived entries still count** in the squares, the quotes and the Dashboard. Entries in the trash count nowhere.
+- A new entry can be written for a day whose entry is in the trash. Its id then gets an addition, and the old one can't be restored until the new one is gone. So look for an entry with `entryFor`, not by its id.
+- The order of the types is a setting (`types` in `src/prefs.ts`), like the menu.
 - Everything is saved while it is written. Without one word and without pressing Complete, an entry isn't kept. Analog can be completed empty: it only says that something was written on paper.
 - Starter sentences such as "I am so proud of myself today because I…" are part of the instructions. Filling them in beforehand was considered and dropped.
 - Wins and Gratitude have at most 140 characters for each field, because they come back as quotes.
 - **Notes are for life, not for pairing with Obsidian.** In the Linux app, notes and journal are also written as `.md` files in the vault. That goes one way only: the app never reads them back. A file that was changed elsewhere isn't overwritten, it is set aside under another name.
 - A note's formatting is stored as Markdown in its text. The first line is the title.
 - A deleted habit stays in the history, so its notes go to the archive. Notes on other deleted things go to the trash.
+- **Moving to the trash never asks, deleting for good always does** (`sure` in `src/app-context.ts`).
 
 ## The Linux app
 
@@ -96,7 +103,7 @@ Nichelito uses Linux Mint 22.3, Cinnamon, 64-bit, and asked for "an Obsidian vau
 - A dated copy is made before the first change of each day. Two weeks stay, and one for every month. Going back to one first keeps how it was.
 - If another computer changes the same folder, for example through Syncthing, both are put together when the app saves or gets the focus. The latest edit of an entry wins. This was only tested with files, not with a real sync program.
 - Pictures that are no longer used stay in the folder, because a dated copy may need them.
-- **Updating:** the app downloads the `.deb`, compares it with the checksum GitHub gives for it, and has the system install it (`pkexec apt-get`), which asks for the password. Then it saves everything and starts again. If any of that isn't possible, the browser downloads the file as before. Tested for real from 0.3.0 to a 0.3.1, but without the system's password window, which doesn't exist on the test computer.
+- **Updating:** the app downloads the `.deb`, compares it with the checksum GitHub gives for it, and has the system install it (`pkexec apt-get`), which asks for the password. Then it saves everything and starts again. If any of that isn't possible, the browser downloads the file as before. Nichelito confirmed it on Linux Mint, from 0.3.0 to 0.3.1.
 - The only thing it does online by itself is to ask GitHub for the latest version. Links that are pasted for a picture are fetched as in the browser.
 
 **To publish a new version:** raise `version` in `package.json` and push. After all tests, GitHub makes the `.deb`, installs it, uses it, and puts it on the releases page with the text of `docs/release.md`. Installed apps then say that it is there.
@@ -105,7 +112,7 @@ Nichelito uses Linux Mint 22.3, Cinnamon, 64-bit, and asked for "an Obsidian vau
 
 **When the data gets a new version:** `VERSION` in `desktop/vault.cjs` goes up along with the one in `src/logic/backup.ts`, and `upgrade` in both files gets the same new step. Tests compare the two. An older vault is converted when it is opened, after a copy named "before version …" was made.
 
-**Not tested:** a real Linux Mint. It was tested on Ubuntu 24.04, which Mint 22 is built on, without a desktop around it.
+**Tested** automatically on Ubuntu 24.04, which Mint 22 is built on, without a desktop around it. Nichelito uses it on a real Linux Mint.
 
 ## Known, and not fixed yet
 
@@ -126,6 +133,7 @@ So that it isn't proposed again by accident:
 - Showing the notes of items on the Notes page by default.
 - "X done, Y to go" as the title of Today. It is a greeting now.
 - One switch for sounds. There are three levels.
+- Archive and trash inside the filter of Notes. They are places, so they sit below the search.
 
 ## The code, briefly
 
@@ -150,7 +158,7 @@ React and TypeScript, built with Vite. The data is in IndexedDB through Dexie. N
 | Other files in `src/` | One per page or part, named after it |
 | `scripts/emoji.mjs` | Makes the emoji lists in `src/emoji/` |
 
-The data is at version 6. Versions before 5 were only used for trying things out and are not converted: the app starts empty instead, and says that such a backup is too old. From version 5 on, data is converted, never dropped. A change to it needs an upgrade in `src/db.ts`, and the same one in `upgrade` in `src/logic/backup.ts` and in `desktop/vault.cjs`. The browser's database itself counts separately and is at 7.
+The data is at version 7. Versions before 5 were only used for trying things out and are not converted: the app starts empty instead, and says that such a backup is too old. From version 5 on, data is converted, never dropped. A change to it needs an upgrade in `src/db.ts`, and the same one in `upgrade` in `src/logic/backup.ts` and in `desktop/vault.cjs`. The browser's database itself counts separately and is at 8.
 
 Every entry is checked when it is read (`readable` in `src/logic/backup.ts`). One that doesn't fit is left out, not deleted, and goes along separately in a backup. So when an entry gets a new field, change the check with it, or everything seems to be gone.
 

@@ -1,4 +1,4 @@
-import { activity, addDays, areaScores, attention, daySummary, entryId, fireDays, goalIcon, goalState, range, SCORE, scoreEmojis, scores as dayScores, type Attention } from './logic'
+import { activity, addDays, areaScores, attention, daySummary, entryFor, fireDays, goalIcon, goalState, range, SCORE, scores as dayScores, type Attention } from './logic'
 import { useApp, type Table } from './app-context'
 import { DayBars, MomentumCard, Stretch } from './Bars'
 import { Calendar, MomentumChart, ScoreChart, Wheel } from './charts'
@@ -57,7 +57,7 @@ export function Dashboard() {
         <section>
           {months.some(d => marks.has(d)) && <div className="scores">
             <h2>Day Score</h2>
-            <ScoreChart scores={marks} days={months} faces={scoreEmojis} onPick={day => journal({ what: 'read', entry: entryId(SCORE, day) })} />
+            <ScoreChart scores={marks} days={months} onPick={day => journal({ what: 'read', entry: entryFor(data, SCORE, day)!.id })} />
             <p className="hint">The last 3 months. Days without a score are left out.</p>
           </div>}
           <h2>What you finished</h2><Calendar today={today} values={activity(data)} scale={n => (n === 0 ? 0 : n < 3 ? 1 : n < 6 ? 2 : n < 9 ? 3 : 4)} caption={(n, day) => `${n} finished ${day}`} hint="A stronger colour means more finished." /></section>

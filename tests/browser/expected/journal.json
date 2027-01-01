@@ -30,7 +30,7 @@
    "Card",
    "Bill"
   ],
-  "Archive",
+  "Notes",
   "Linked to task\nDentist",
   [
    "Bill",
@@ -62,6 +62,8 @@
    "Bill",
    "Card"
   ],
+  "2 notes will be deleted for good. There is no way to get them back.",
+  2,
   [],
   1
  ],
@@ -153,11 +155,16 @@
    "Blue notebook, page 12",
    "Woke up, worked"
   ],
-  1,
-  "Deleted Analog, today",
+  2,
+  "Moved to the trash: Analog, today",
+  true,
+  [
+   "3-FR"
+  ],
   {
    "q1a": "Blue notebook, page 12"
-  }
+  },
+  null
  ],
  "squares, counts, search and groups": [
   [
@@ -206,19 +213,153 @@
   ],
   true
  ],
- "deleting templates": [
+ "hiding and deleting types": [
+  "0",
   0,
   0,
-  false,
   [
+   "Day Score",
+   "Wins",
+   "Gratitude",
+   "Free",
+   "Dream",
+   "3-FR",
+   "SCAN",
+   "Sleep"
+  ],
+  true,
+  [
+   "✍️ Analog",
    "🕯️ SCIS"
   ],
   true,
+  "Show a hidden one (1)",
+  "The template will be gone. There is no way to get it back. What you wrote with it is kept (1 entry). If you only want it off this list, hide it instead.",
+  true,
+  [
+   "Day Score",
+   "Wins",
+   "Gratitude",
+   "Analog",
+   "Dream",
+   "3-FR",
+   "SCAN",
+   "SCIS"
+  ],
   0,
   [
    "Sleep",
    "Analog",
    "3-FR"
+  ],
+  [
+   "Day Score",
+   "Wins",
+   "Gratitude",
+   "Analog",
+   "Dream",
+   "3-FR",
+   "SCAN",
+   "SCIS"
+  ],
+  [
+   "Well",
+   "8\n/ 10",
+   "Nothing"
+  ]
+ ],
+ "types in an order of one’s own": [
+  [
+   "Day Score",
+   "Wins",
+   "Gratitude",
+   "Analog",
+   "SCIS",
+   "Dream",
+   "3-FR",
+   "SCAN"
+  ],
+  [
+   "Analog",
+   "Day Score",
+   "Wins",
+   "Gratitude",
+   "SCIS",
+   "Dream",
+   "3-FR",
+   "SCAN"
+  ],
+  [
+   "Analog",
+   "Day Score",
+   "Gratitude",
+   "Wins"
+  ],
+  1,
+  [
+   "Analog",
+   "Day Score",
+   "Gratitude",
+   "Wins",
+   "SCIS",
+   "Dream",
+   "3-FR",
+   "SCAN"
+  ],
+  1
+ ],
+ "duplicating a type": [
+  "A copy of SCAN",
+  "",
+  7,
+  "📓",
+  "Mini scan",
+  9,
+  "A copy of Wins",
+  1,
+  0,
+  1
+ ],
+ "archive and trash of the journal": [
+  1,
+  "Archived Analog, today",
+  [
+   "2",
+   "0"
+  ],
+  [
+   "Analog"
+  ],
+  [
+   "Sleep",
+   "Analog"
+  ],
+  [
+   "Archive"
+  ],
+  [],
+  [
+   "Analog"
+  ],
+  [
+   "30 days left"
+  ],
+  2,
+  "Today has a newer Analog entry. Nothing was changed. To get this one back, first move the other one to the trash.",
+  1,
+  "Blue notebook, page 12",
+  [
+   "Delete for good",
+   "Close",
+   "Restore"
+  ],
+  "Analog of Thursday, December 31 2026 will be gone. There is no way to get it back.",
+  "1 entry will be deleted for good. There is no way to get it back.",
+  [],
+  [
+   "A second one",
+   "Well",
+   "Woke up, worked"
   ]
  ],
  "the day before five": [
@@ -227,11 +368,11 @@
    "Fill in Today Score"
   ],
   [
-   "☹️",
-   "😐",
-   "🙂",
-   "😁",
-   "🥳"
+   "1",
+   "2",
+   "3",
+   "4",
+   "5"
   ],
   true,
   null,
@@ -253,7 +394,8 @@
   {
    "score": 4
   },
-  "😁",
+  "4",
+  1,
   [
    "🏆\nWins",
    "🙏\nGratitude"
@@ -269,7 +411,7 @@
   ],
   0,
   [
-   "😁\n4\n/ 5",
+   "4\n/ 5",
    "Good walk"
   ]
  ],
@@ -279,7 +421,18 @@
    "“I am so proud of myself today because I called”\n– Ann, Monday, December 28 2026"
   ],
   1,
-  "😁 4 Thu, Dec 31 2026"
+  "4 of 5, Thu, Dec 31 2026"
+ ],
+ "what the evening asks can be chosen": [
+  [],
+  [
+   "😁"
+  ],
+  [
+   "🏆 Wins"
+  ],
+  0,
+  []
  ],
  "sounds": [
   true,
@@ -296,8 +449,8 @@
  ],
  "a backup on a phone": [
   {
-   "entries": 7,
-   "templates": 1,
+   "entries": 8,
+   "templates": 3,
    "notes": 1
   },
   [

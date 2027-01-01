@@ -14,14 +14,14 @@ const three = (word: string, limit: number) => [1, 2, 3].map(n => text(`${word}$
 const make = (id: string, name: string, icon: string, color: string, rest: Partial<Template> & { questions: Question[] }): Template => ({ id, name, icon, color, subtitle: '', description: '', order: 0, hidden: false, createdAt: 0, updatedAt: 0, deleted: false, ...rest })
 
 export const SCORE = 'day-score', WINS = 'wins', GRATITUDE = 'gratitude', ANALOG = 'analog'
-/** The app itself relies on these: their questions stay as they are. Icon and colour can be changed. */
+/** The app itself relies on these: their questions stay as they are, and they can be hidden but not deleted. */
 export const FIXED = [SCORE, WINS, GRATITUDE, ANALOG]
 /** The three that belong to every evening, in the order they are offered. */
 export const EVENING = [SCORE, WINS, GRATITUDE]
 
 // The words of Wins, 3-FR, Dream, Free, SCAN and SCIS are Nichelito's. They are kept word for word.
 export const BUILT_IN: Template[] = [
-  make(SCORE, 'Day Score', '⭐', '#c2500a', {
+  make(SCORE, 'Day Score', '📆', '#c2500a', {
     description: 'One number for the day, and a few words if you like. Over time it shows you how you are really doing.',
     questions: ask({
       text: 'On a scale of 1 to 5, how would you score your day?',
@@ -122,12 +122,19 @@ export const BUILT_IN: Template[] = [
 export function templatesFrom(stored: Template[]): Template[] {
   const changed = new Map(stored.map(t => [t.id, t]))
   const own = stored.filter(t => !t.deleted && !BUILT_IN.some(b => b.id === t.id)).sort((a, b) => a.order - b.order || a.createdAt - b.createdAt)
-  return [...BUILT_IN.map(b => { const t = changed.get(b.id); return !t ? b : FIXED.includes(b.id) ? { ...b, icon: t.icon, color: t.color, updatedAt: t.updatedAt } : { ...t, deleted: false } }), ...own]
+  return [...BUILT_IN.flatMap(b => { const t = changed.get(b.id); return !t ? [b] : FIXED.includes(b.id) ? [{ ...b, icon: t.icon, color: t.color, hidden: t.hidden, updatedAt: t.updatedAt }] : t.deleted ? [] : [t] }), ...own]
 }
 
 export const entryId = (templateId: string, day: string) => `${templateId}:${day}`
 /** A new entry keeps its own copy of the questions, so that changing the template later doesn't touch it. */
-export const draftOf = (t: Template, day: string, now: number): Entry => ({ id: entryId(t.id, day), templateId: t.id, day, createdAt: now, name: t.name, icon: t.icon, color: t.color, questions: t.questions, answers: {}, done: false, updatedAt: now, deleted: false })
+export const draftOf = (t: Template, day: string, now: number): Entry => ({ id: entryId(t.id, day), templateId: t.id, day, createdAt: now, name: t.name, icon: t.icon, color: t.color, questions: t.questions, answers: {}, done: false, archived: false, trashed: null, updatedAt: now, deleted: false })
+/** The entry of a kind for a day. */
+export const entryFor = (data: Pick<Data, 'entries'>, templateId: string, day: string) => data.entries.find(e => e.templateId === templateId && e.day === day)
+/** A copy of a template to start from: everything but its title and its icon. */
+export const copyOf = (t: Template, id: string, now: number): Template => ({ ...t, id, name: '', icon: NEW_ICON, hidden: false, deleted: false, createdAt: now, updatedAt: 0 })
+export const NEW_ICON = '📓'
+/** Types in the order they were put in. New ones come last. */
+export const arranged = (templates: Template[], order: string[]) => { const at = new Map(order.map((id, i) => [id, i])); return [...templates].sort((a, b) => (at.get(a.id) ?? 1e6) - (at.get(b.id) ?? 1e6)) }
 const given = (v: unknown) => (typeof v === 'number' ? Number.isFinite(v) : typeof v === 'string' && !!v.trim())
 export const isBlank = (e: Entry) => !Object.values(e.answers).some(given)
 /** The mandatory fields that are still empty. */
@@ -192,7 +199,8 @@ function unique(files: [name: string, text: string][]): Record<string, string> {
   }
   return out
 }
-export const journalFiles = (entries: Entry[]) => unique([...entries].sort((a, b) => a.createdAt - b.createdAt).map(e => [entryFile(e), entryText(e)]))
+/** Like the notes, without the trash, and with archived ones in a folder of their own. */
+export const journalFiles = (entries: Entry[]) => unique(entries.filter(e => e.trashed === null).sort((a, b) => a.createdAt - b.createdAt).map(e => [`${e.archived ? 'Archive/' : ''}${entryFile(e)}`, entryText(e)]))
 /** Notes by their title. Archived ones are in a folder of their own, and the trash isn't written out. */
 export const noteFiles = (notes: { note: Note; archived: boolean; on: string }[]) => unique([...notes].sort((a, b) => a.note.createdAt - b.note.createdAt).map(({ note, archived, on }) => {
   const [title, ...rest] = note.text.split('\n')

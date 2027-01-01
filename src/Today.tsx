@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { DndContext, DragOverlay, pointerWithin, useDraggable, useDroppable, type CollisionDetection, type DragEndEvent } from '@dnd-kit/core'
-import { addTask, saveEntry } from './db'
-import { addDays, draftOf, entryId, grouped, longDate, nameDay, ruleOn, SCORE, scoreEmojis, scoreOf, sorted, standing, tasksOn, type Entry, type Task } from './logic'
+import { addTask, freshEntry, saveEntry } from './db'
+import { addDays, entryFor, grouped, isComplete, longDate, nameDay, ruleOn, SCORE, scoreEmojis, scoreOf, sorted, standing, tasksOn, type Entry, type Task } from './logic'
 import { useApp } from './app-context'
 import { DayBars, MomentumCard, Stretch } from './Bars'
 import { FrogAsk, FrogButton } from './Frog'
@@ -45,12 +45,16 @@ function useEvening() {
 }
 /** How the day was, from 1 to 5. In the evening it asks, before that it only offers. */
 function DayScore({ day }: { day: string }) {
-  const { data, today, journal } = useApp(), evening = useEvening(), entry = data.entries.find(e => e.id === entryId(SCORE, day)), score = scoreOf(entry), faces = scoreEmojis(day)
+  const { data, today, journal } = useApp(), { evening: asks } = usePrefs(), evening = useEvening(), entry = entryFor(data, SCORE, day), score = scoreOf(entry), faces = scoreEmojis(day)
   const write = (entry?: Entry) => journal({ what: 'write', template: SCORE, day, evening: day === today, entry })
   if (score !== null) return <p className="day-score"><button className="scored" aria-label={`Day score ${score} of 5. Open it`} title={`Day score: ${score} of 5`} onClick={() => journal({ what: 'read', entry: entry!.id })}>{faces[score - 1]}</button></p>
   if (day > today) return null
+  if (!asks.includes(SCORE)) {
+    const left = evening && day === today ? asks.filter(t => { const e = entryFor(data, t, day); return !e || !isComplete(e) }) : []
+    return left.length > 0 && <p className="day-score row">{left.map(id => <button key={id} className="as-link" onClick={() => journal({ what: 'write', template: id, day, evening: true })}>{data.templates.find(t => t.id === id)!.icon} {data.templates.find(t => t.id === id)!.name}</button>)}</p>
+  }
   if (day < today || !evening) return <p className="day-score"><button className="as-link" onClick={() => write()}>{day === today ? 'Fill in Today Score' : 'Score this day'}</button></p>
-  const pick = async (n: number) => { const x = entry ?? draftOf(data.templates.find(t => t.id === SCORE)!, day, Date.now()); const scored = { ...x, answers: { ...x.answers, score: n } }; await saveEntry(scored); write(scored) }
+  const pick = async (n: number) => { const x = entry ?? freshEntry(data.templates.find(t => t.id === SCORE)!, day, data); const scored = { ...x, answers: { ...x.answers, score: n } }; await saveEntry(scored); write(scored) }
   return <div className="day-score faces" role="group" aria-label="How was your day, from 1 to 5?">{faces.map((f, i) => <button key={i} aria-label={`${i + 1} of 5`} title={`${i + 1} of 5`} onClick={() => void pick(i + 1)}>{f}</button>)}</div>
 }
 // The same sentence until the app starts again or a new day begins.

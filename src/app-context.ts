@@ -5,6 +5,8 @@ import type { Page } from './prefs'
 
 /** `keep` leaves it there until it is closed, and `busy` until something else comes. */
 export interface Notice { text: string; undo?: () => void; keep?: boolean; busy?: boolean }
+/** Something that can't be taken back, to be confirmed first. */
+export interface Sure { title: string; text: string; yes: string; run: () => void }
 /** A place on screen to open a panel next to. */
 export interface Spot { left: number; top: number; bottom: number }
 export const spotOf = (el: Element): Spot => { const r = el.getBoundingClientRect(); return { left: r.left, top: r.top, bottom: r.bottom } }
@@ -23,6 +25,8 @@ export interface App {
   /** Momentum for every day since the start. */
   points: Point[]
   notify: (n: Notice) => void
+  /** Asks before doing something that can't be taken back. */
+  sure: (s: Sure) => void
   go: (p: Page) => void
   /** Opens the window that shows an item. `moving` shows where its open items can be moved to. */
   view: (table: Table, id: string, moving?: boolean) => void

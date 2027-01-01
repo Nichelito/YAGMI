@@ -103,7 +103,7 @@ export function Calendar({ values, today, scale, caption, hint, picked, onPick }
 }
 
 /** The score of every day that has one, and the line that runs through them. Days without a score are left out. */
-export function ScoreChart({ scores, days, faces, onPick }: { scores: Map<string, number>; days: string[]; faces: (day: string) => string[]; onPick: (day: string) => void }) {
+export function ScoreChart({ scores, days, onPick }: { scores: Map<string, number>; days: string[]; onPick: (day: string) => void }) {
   const [at, setAt] = useState<number | null>(null), n = days.length, left = 26
   const x = (i: number) => left + (i / (n - 1)) * (W - left - R), y = (v: number) => T + 4 + ((5 - v) / 4) * (H - T - B - 10)
   const all = days.flatMap((day, i) => { const value = scores.get(day); return value === undefined ? [] : [{ at: i, day, value }] }), line = smooth(all, 0, n - 1)
@@ -112,7 +112,7 @@ export function ScoreChart({ scores, days, faces, onPick }: { scores: Map<string
   const months = days.flatMap((d, i) => (d.endsWith('-01') && i > 3 && i < n - 5 ? [{ i, d }] : []))
   return (
     <figure className="chart score-chart">
-      {near && <figcaption><strong>{faces(near.day)[near.value - 1]} {near.value}</strong> {fmt(near.day)}</figcaption>}
+      {near && <figcaption><strong>{near.value}</strong> of 5, {fmt(near.day)}</figcaption>}
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Day scores: ${all.length} in the last ${n} days`} onPointerMove={e => setAt(where(e))} onPointerLeave={() => setAt(null)} onClick={() => near && onPick(near.day)}>
         {[1, 2, 3, 4, 5].map(v => <g key={v}><line className="grid" x1={left} x2={W - R} y1={y(v)} y2={y(v)} /><text x={left - 10} y={y(v) + 4} textAnchor="end">{v}</text></g>)}
         {months.map(({ i, d }) => <text key={d} x={x(i)} y={H - 6} textAnchor="middle">{short(d)}</text>)}

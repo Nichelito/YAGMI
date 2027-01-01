@@ -76,9 +76,9 @@ const FIELDS: { [K in ListKind]: Fields<Items[K]> } = {
   // The day an entry is about, never the day it was written.
   journal: {
     day: { name: 'Date', values: () => [{ id: 'today', name: 'Today' }, { id: 'week', name: 'Last 7 days' }, { id: 'month', name: 'Last 30 days' }, { id: 'older', name: 'Older' }], of: (e, _, today) => (e.day >= today ? 'today' : e.day > addDays(today, -7) ? 'week' : e.day > addDays(today, -30) ? 'month' : 'older'), rank: e => e.day },
-    month: { name: 'Month', values: d => [...new Set(d.entries.map(e => monthOf(e.day)))].map(m => ({ id: m, name: monthName(m) })), of: e => monthOf(e.day) },
+    month: { name: 'Month', values: d => [...new Set([...d.entries, ...d.entryTrash].map(e => monthOf(e.day)).sort().reverse())].map(m => ({ id: m, name: monthName(m) })), of: e => monthOf(e.day) },
     type: {
-      name: 'Type', values: d => { const known = d.templates.map(t => ({ id: t.id, name: t.name, icon: t.icon })); return [...known, ...[...new Map(d.entries.filter(e => !known.some(t => t.id === e.templateId)).map(e => [e.templateId, { id: e.templateId, name: e.name, icon: e.icon }])).values()]] },
+      name: 'Type', values: d => { const known = d.templates.map(t => ({ id: t.id, name: t.name, icon: t.icon })); return [...known, ...[...new Map([...d.entries, ...d.entryTrash].filter(e => !known.some(t => t.id === e.templateId)).map(e => [e.templateId, { id: e.templateId, name: e.name, icon: e.icon }])).values()]] },
       of: e => e.templateId, rank: e => e.name.toLowerCase(),
     },
     status: { name: 'Status', values: () => [{ id: 'complete', name: 'Complete' }, { id: 'incomplete', name: 'Incomplete' }], of: e => (isComplete(e) ? 'complete' : 'incomplete'), rank: e => (isComplete(e) ? 1 : 0) },
