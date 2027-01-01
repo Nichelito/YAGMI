@@ -1,6 +1,6 @@
 # Handoff
 
-Written on January 1, 2027, for whoever continues this project, human or AI. The code it describes is version 0.3.0, the release with the journal.
+Written on January 1, 2027, for whoever continues this project, human or AI. The code it describes is version 0.3.1. The release with the journal was 0.3.0.
 
 Read this first, then [requirements.md](requirements.md), which holds the screens, the rules and the decisions. When something changes, update these two files, so that they stay true.
 
@@ -52,6 +52,7 @@ How it came to be:
 | Feedback, December 31 | Three open tasks per project card, right-click on the Dashboard, a title of its own and a pin for notes, a new frog sound, habit dragging that stays put |
 | 0.2.0 | The Linux app |
 | 0.3.0 | The journal with templates, the Day Score, notes with formatting, an archive and a trash, several notes on one item, sounds in three levels, changing examples, red delete buttons, updates with one press |
+| 0.3.1 | Says once that the app was updated. Made to try the update with one press from 0.3.0 |
 
 ### What was tested, and what wasn't
 

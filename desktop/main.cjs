@@ -25,6 +25,9 @@ function remember(change) {
   known = { ...known, ...change }
   try { fs.mkdirSync(path.dirname(memory), { recursive: true }); fs.writeFileSync(`${memory}.saving`, JSON.stringify(known, null, 2)); fs.renameSync(`${memory}.saving`, memory) } catch { /* it asks again next time */ }
 }
+// Opened for the first time since an update: that is said once.
+let updated = !!known.last && known.version !== app.getVersion()
+if (known.version !== app.getVersion()) remember({ version: app.getVersion() })
 const use = dir => remember({ last: dir, recent: [dir, ...known.recent.filter(d => d !== dir)].slice(0, 8) })
 
 // ---- The vault ----
@@ -33,8 +36,9 @@ let window = null, vault = null, content = null, update = null, restart = false
 const nameOf = dir => ({ dir, name: path.basename(dir) || dir })
 /** Asked by every page as it starts. */
 async function start() {
-  const base = { version: app.getVersion(), documents: app.getPath('documents'), recent: known.recent.map(nameOf), update, vault: null, settings: null, problem: null, copies: [] }
+  const base = { version: app.getVersion(), updated, documents: app.getPath('documents'), recent: known.recent.map(nameOf), update, vault: null, settings: null, problem: null, copies: [] }
   vault = content = null
+  updated = false
   if (!known.last) return base
   const v = new Vault(known.last)
   try {

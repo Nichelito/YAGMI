@@ -84,6 +84,7 @@ export function App() {
   useEffect(() => { void emptyOldTrash() }, [today])
   useEffect(() => watchFailures(outdated => notify({ keep: true, text: outdated ? 'That could not be saved, because this page is not up to date. Copy what you typed, then reload.' : 'That could not be saved. Your device may be out of space. Try again, or save a backup in Settings.' })), [])
   useEffect(() => { if (desk) keepSaved(problem => notify(problem ? { keep: true, text: problem } : { text: 'Everything is saved in your vault again.' })) }, [])
+  useEffect(() => { if (desk?.updated) notify({ text: `YAGMI is now version ${desk.version}.` }) }, [])
   useEffect(() => { if (unreadable) notify({ text: `${unreadable === 1 ? 'One entry' : `${unreadable} entries`} could not be read and ${unreadable === 1 ? 'is' : 'are'} left out. Nothing was deleted. See Settings, Your data.`, keep: true }) }, [unreadable])
 
   useEffect(() => {

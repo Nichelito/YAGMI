@@ -120,6 +120,10 @@ await step('one press installs it and starts again', async () => {
 }, [true, true, true])
 await step('starting it twice shows the same window', async () => { const r = spawnSync(program ?? path.join(REPO, 'node_modules', 'electron', 'dist', 'electron'), args, { env, timeout: 15000 }); return [r.status, app.windows().length] }, [0, 1])
 await step('nothing of what was entered is left outside of the vault', async () => { await close(); const r = spawnSync('grep', ['-rlaE', 'oat milk|very last word', path.join(home, '.config')], { encoding: 'utf8' }); return r.stdout }, '')
+await step('after an update it says so, once', async () => {
+  const memory = path.join(home, '.config', 'YAGMI', 'yagmi.json'), said = () => page.locator('.notice').allInnerTexts(); fs.writeFileSync(memory, JSON.stringify({ ...JSON.parse(read(memory)), version: '0.0.1' }))
+  await start(); const r = [(await said()).map(t => t.replace(/[\d.]+\.$/, 'N.'))]; await page.reload(); await page.waitForSelector('.shell nav'); await wait(300); r.push(await said()); await close(); await start(); r.push(await said()); await close(); return r
+}, [['YAGMI is now version N.'], [], []])
 await step('a damaged vault: back to a copy', async () => {
   fs.writeFileSync(path.join(LIFE, 'data', 'tasks.json'), '[{"id":'); await start(); await shot('damaged'); const r = [await page.locator('[role=alert] h2').innerText(), read(LIFE, 'data', 'tasks.json')]; await page.click('[role=alert] button:has-text("January 2")'); await page.waitForSelector('.shell nav'); await wait(400); return [...r, await titles()]
 }, ['“My life” could not be opened', '[{"id":', ['Before the crash', 'Buy oat milk']])

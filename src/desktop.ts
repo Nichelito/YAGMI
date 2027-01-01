@@ -5,6 +5,8 @@ export interface Update { version: string; url: string }
 /** What the Linux app offers, see desktop/preload.cjs. */
 interface Desktop {
   version: string
+  /** Opened for the first time since an update. */
+  updated: boolean
   /** The folder new vaults are suggested in. */
   documents: string
   recent: VaultName[]
