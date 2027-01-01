@@ -10,7 +10,7 @@ import { HabitLine } from './HabitLine'
 import { setPrefs, usePrefs } from './prefs'
 import { useDrag } from './press'
 import { TaskRow } from './TaskRow'
-import { Choice, DayNav, useAddLine } from './ui'
+import { Choice, DayNav, LineField, useAddLine } from './ui'
 
 /** A task that can be dragged to another day, and that the frog of its day can be dropped on. */
 function Movable({ task, day, children }: { task: Task; day: string; children: ReactNode }) {
@@ -30,7 +30,7 @@ function TaskList({ day, title, add, tools }: { day: string; title: string; add:
     <section ref={setNodeRef} className="task-list" data-over={isOver}>
       <div className="section-head"><h2>{title}</h2>{tools}</div>
       <FrogAsk day={day} />
-      {day >= today && <form className="add-line" onSubmit={submit}><input className="text" value={text} onChange={e => setText(e.target.value)} placeholder={add} aria-label={`New task: ${title}`} maxLength={200} enterKeyHint="done" /></form>}
+      {day >= today && <form className="add-line" onSubmit={submit}><LineField value={text} onChange={e => setText(e.target.value)} placeholder={add} aria-label={`New task: ${title}`} maxLength={200} enterKeyHint="done" /></form>}
       {list.length > 0 ? <ul className="tasks">{list.map(t => <Movable key={t.id} task={t} day={day}><TaskRow task={t} hide={{ day: true }} mark={<FrogButton day={day} />} /></Movable>)}</ul>
         : <p className="hint">{day < today ? 'No tasks that day.' : isOver ? 'Drop it here.' : 'Nothing here yet.'}</p>}
     </section>

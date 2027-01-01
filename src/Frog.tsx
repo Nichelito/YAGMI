@@ -3,7 +3,7 @@ import { useDndContext, useDraggable, useDroppable } from '@dnd-kit/core'
 import { addTask } from './db'
 import { addDays, frogDone, frogOf, tasksOn } from './logic'
 import { useApp } from './app-context'
-import { PopButton } from './ui'
+import { LineField, PopButton } from './ui'
 
 function Which({ day, close }: { day: string; close: () => void }) {
   const { data, today, frog } = useApp(), [text, setText] = useState('')
@@ -14,7 +14,7 @@ function Which({ day, close }: { day: string; close: () => void }) {
     <>
       <p className="list-group">Which one?</p>
       {open.map(t => <button type="button" key={t.id} aria-pressed={t.id === now} onClick={() => choose(t.id)}>{t.title || 'Untitled'}</button>)}
-      <form onSubmit={submit}><input className="text" aria-label="Something else" placeholder="Something else" value={text} maxLength={200} onChange={e => setText(e.target.value)} /></form>
+      <form onSubmit={submit}><LineField aria-label="Something else" placeholder="Something else" value={text} maxLength={200} onChange={e => setText(e.target.value)} /></form>
       {now && <button type="button" className="put-back" onClick={() => choose(null)}>None of them</button>}
     </>
   )

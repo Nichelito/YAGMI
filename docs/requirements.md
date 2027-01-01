@@ -37,9 +37,12 @@ Across the app: a press opens an item and shows what it is linked to, a right-cl
 
 The order of work is in [handoff.md](handoff.md).
 
-- **Encryption** of the space, first with a passphrase on the device, later perhaps with a hosted sync. Turning it on must not mean starting over
 - **Timers**, under Tools: countdown, stopwatch, intervals (Pomodoro, Tabata, box breathing, your own)
+- **Routines:** steps that guide from one to the next, each with its own time if wanted
+- **Holiday mode:** a pause without harm to streaks and momentum
 - **Achievements**
+- **Exercise:** workouts with sets, repetitions and weights
+- **Encryption** of the space, first with a passphrase on the device, later perhaps with a hosted sync. Turning it on must not mean starting over
 - Android, then sync between devices, then other users
 
 ## Decisions
@@ -72,6 +75,7 @@ The order of work is in [handoff.md](handoff.md).
 - **Quotes from oneself:** on top of the journal, one sentence from earlier Wins and one from earlier Gratitude. Complete entries only. They change when the app starts and every two hours.
 - **Today's title** is a random sentence with the user's name, the same until the app starts again or a new day begins.
 - **Sounds:** none, minimalist (only for what gets done) or full (also quiet ones for menus, buttons, opening, dragging and deleting). Full is the standard.
+- **Fields with a limit** show how many characters are left, small, on the lower right edge. In longer texts from 400 on, redder and redder until 20, in names for the last 20 only, and for the last third of very short ones. At 0 it is bold, and nothing more can be typed. Notes, free journal texts and the story of a vision have no limit.
 - **Anything that deletes is red,** and whatever can't be taken back asks first. Examples in name fields change every time, and don't repeat until all were shown.
 - **Overdue tasks** move along to today. The days they were left open are remembered, so past days stay honest.
 - **Balance wheel:** the share of planned habits kept in each area over the last 30 days. Nice-tos can add up to 10 points.

@@ -4,7 +4,7 @@ import { conditions, fieldName, filterFields, groupChange, grouped, groupFields,
 import { useApp } from './app-context'
 import { useDrag } from './press'
 import { getPrefs, setPrefs, usePrefs, type ListPrefs } from './prefs'
-import { Chevron, count, Finished, Pick, PickMany, PopButton } from './ui'
+import { Chevron, count, Finished, LineField, Pick, PickMany, PopButton } from './ui'
 
 /** How a list is filtered, sorted and grouped right now. */
 export function useList(kind: ListKind) {
@@ -65,7 +65,7 @@ function SortEditor({ kind }: { kind: ListKind }) {
 function NameForm({ start, button, onSave }: { start: string; button: string; onSave: (name: string) => void }) {
   const [name, setName] = useState(start)
   const submit = (e: FormEvent) => { e.preventDefault(); if (name.trim()) onSave(name.trim()) }
-  return <form className="row name-form" onSubmit={submit}><input className="text" data-autofocus autoFocus aria-label="Name of the view" placeholder="Name" value={name} maxLength={30} onChange={e => setName(e.target.value)} /><button className="primary">{button}</button></form>
+  return <form className="row name-form" onSubmit={submit}><LineField data-autofocus autoFocus aria-label="Name of the view" placeholder="Name" value={name} maxLength={30} onChange={e => setName(e.target.value)} /><button className="primary">{button}</button></form>
 }
 function Views({ kind, close }: { kind: ListKind; close: () => void }) {
   const { notify } = useApp(), { view, views, all, put } = useList(kind), [naming, setNaming] = useState<string | null>(null)

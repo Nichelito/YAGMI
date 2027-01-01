@@ -6,7 +6,7 @@ import { EmojiPicker } from './EmojiPicker'
 import { LookFields } from './LookFields'
 import { useExample } from './examples'
 import { ItemNotes, NoteField } from './NotePop'
-import { DayPicker, linkOptions, Modal, number, Pick, readLink, readNumber, useSave } from './ui'
+import { DayPicker, LineField, linkOptions, Modal, number, Pick, readLink, readNumber, useSave } from './ui'
 
 const inMonths = (today: string, n: number) => addDays(addMonths(today, n), Number(today.slice(8)) - 1)
 
@@ -33,13 +33,13 @@ export function GoalForm({ goal, preset = {} }: { goal: Goal | null; preset?: Pr
         <form onSubmit={save}>
           <h2>{goal ? 'Edit goal' : 'New goal'}</h2>
           <div className="name-row"><EmojiPicker value={f.icon} onPick={icon => put({ icon })} label="Emoji" optional />
-            <label className="field">What do you want to reach?<input className="text" autoFocus={!goal} required value={f.name} onChange={e => put({ name: e.target.value })} placeholder={example[0]} maxLength={100} /></label></div>
+            <label className="field">What do you want to reach?<LineField autoFocus={!goal} required value={f.name} onChange={e => put({ name: e.target.value })} placeholder={example[0]} maxLength={100} /></label></div>
           <fieldset>
             <legend>How will you know?</legend>
             <div className="level-fields">
               <label className="field">Starting at<input className="text" inputMode="decimal" required disabled={later} title={later ? 'Where the last stage ended' : undefined} value={f.from} onChange={e => put({ from: e.target.value })} /></label>
               <label className="field">Target<input className="text" inputMode="decimal" required value={f.target} onChange={e => put({ target: e.target.value })} placeholder={String(example[1])} /></label>
-              <label className="field">Unit<input className="text" value={f.unit} onChange={e => put({ unit: e.target.value })} placeholder={example[2]} maxLength={20} /></label>
+              <label className="field">Unit<LineField value={f.unit} onChange={e => put({ unit: e.target.value })} placeholder={example[2]} maxLength={20} /></label>
             </div>
             {!!fed?.length && f.unit.trim() !== goal!.unit && <p className="hint sub">The new unit also applies to {fed.map(h => `“${h.name}”`).join(', ')}.</p>}
           </fieldset>

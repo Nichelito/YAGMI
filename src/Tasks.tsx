@@ -5,7 +5,7 @@ import { useApp } from './app-context'
 import { Grouped, ListBar, useList, useListed } from './ListBar'
 import { COLUMNS, setPrefs, usePrefs, type Column } from './prefs'
 import { Dots, Frog, PRIORITIES, PriorityMark, TaskCheck, useFrog, useOpenTask, useTaskFacts } from './TaskRow'
-import { Choices, Chevron, PopButton, useAddLine } from './ui'
+import { Chevron, Choices, LineField, PopButton, useAddLine } from './ui'
 
 const NAMES: Record<Column, string> = { due: 'Due date', priority: 'Priority', area: 'Area', vision: 'Vision', goal: 'Goal', project: 'Project' }
 
@@ -41,7 +41,7 @@ export function Tasks() {
   return (
     <>
       <div className="page-head"><h1>Tasks</h1><button className="primary" onClick={() => create('tasks')}>Add task</button></div>
-      <form className="add-line" onSubmit={submit}><input className="text" value={text} onChange={e => setText(e.target.value)} placeholder="Or type it here and press Enter" aria-label="New task" maxLength={200} enterKeyHint="done" /></form>
+      <form className="add-line" onSubmit={submit}><LineField value={text} onChange={e => setText(e.target.value)} placeholder="Or type it here and press Enter" aria-label="New task" maxLength={200} enterKeyHint="done" /></form>
       <ListBar kind="tasks">
         <PopButton label="Choose the columns" className="pick" panel="editor-pop" button={<><span>Columns</span><Chevron /></>}>{() => <Choices label="Columns" value={columns} options={COLUMNS.map(c => [c, NAMES[c]] as const)} onPick={c => setPrefs({ columns: c })} />}</PopButton>
         <input className="text search" type="search" value={search} onChange={e => setSearch(e.target.value)} placeholder="Search" aria-label="Search tasks" />

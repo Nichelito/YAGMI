@@ -2,6 +2,7 @@ import { useState, type ChangeEvent, type FormEvent } from 'react'
 import { desk, type VaultName } from './desktop'
 import { DEFAULT_AREAS, longDate, parseBackup, TABLES, type Synced } from './logic'
 import { clean } from './prefs'
+import { LineField } from './ui'
 
 const WHY: Record<string, string> = {
   missing: 'The folder isn’t there. Was it moved or renamed, or is a drive not connected? Nothing was changed.',
@@ -88,7 +89,7 @@ export function VaultStart({ failed = false }: { failed?: boolean }) {
       <form className="card" onSubmit={submit}>
         <h2>{backup ? 'A new vault from your backup' : 'Create a vault'}</h2>
         <p>{backup ? <>With everything in {backup.name}. <button type="button" className="link" onClick={() => setBackup(null)}>Start empty instead</button></> : 'A vault is a folder on this computer that holds everything you enter. Only you have it.'}</p>
-        <label className="field">Name<input className="text" value={name} maxLength={60} placeholder="YAGMI" onChange={e => setName(e.target.value)} /></label>
+        <label className="field">Name<LineField value={name} maxLength={60} placeholder="YAGMI" onChange={e => setName(e.target.value)} /></label>
         <div className="field">Place<div className="row place"><span className="path">{place}/{wanted || '…'}</span><button type="button" className="secondary" onClick={() => void run(async () => { const dir = await d.pickFolder(); if (dir) setPlace(dir) })()}>Change…</button></div></div>
         {bad && <p className="problem">A name can’t have a / in it, or start with a dot.</p>}
         <div className="row"><button className="primary" disabled={!wanted || bad || busy}>Create</button>{!backup && <label className="file">Bring a backup from the browser<input type="file" accept="application/json,.json" onChange={e => void load(e)} /></label>}</div>

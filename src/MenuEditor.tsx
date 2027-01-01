@@ -3,7 +3,7 @@ import { closestCenter, DndContext, DragOverlay, useDraggable, useDroppable } fr
 import { menuName, standardName } from './Menu'
 import { MENU, setPrefs, usePrefs, type Menu, type MenuGroup, type Page } from './prefs'
 import { useDrag } from './press'
-import { Modal, Pick } from './ui'
+import { LineField, Modal, Pick } from './ui'
 
 type Item = Menu['items'][number]
 const isGroup = (x: Item): x is MenuGroup => typeof x !== 'string'
@@ -43,7 +43,7 @@ export function MenuEditor({ close }: { close: () => void }) {
     return (
       <div className="menu-row" data-hidden={hidden} data-moving={moving === p}>
         <Grip id={p} name={menuName(p)} onKey={step(p, list, group)} />
-        <input className="text" aria-label={`Name of ${standardName(p)}`} value={menu.names[p] ?? ''} placeholder={standardName(p)} maxLength={20} onChange={e => put({ names: { ...menu.names, [p]: e.target.value } })} />
+        <LineField aria-label={`Name of ${standardName(p)}`} value={menu.names[p] ?? ''} placeholder={standardName(p)} maxLength={20} onChange={e => put({ names: { ...menu.names, [p]: e.target.value } })} />
         <Pick label={`Group of ${standardName(p)}`} none="In the bar" value={group} options={groups.map(g => ({ id: g.id, name: g.name || 'Group' }))} onPick={to => to !== group && put({ items: moveItem(menu.items, p, to, to ? groups.find(g => g.id === to)!.pages.length : menu.items.length) })} />
         <button type="button" className="quiet" disabled={p === 'today'} onClick={() => put({ hidden: hidden ? menu.hidden.filter(x => x !== p) : [...menu.hidden, p] })}>{hidden ? 'Show' : 'Hide'}</button>
       </div>
@@ -64,7 +64,7 @@ export function MenuEditor({ close }: { close: () => void }) {
                 {isGroup(x) ? (
                   <div className="menu-box" data-moving={moving === x.id}>
                     <div className="menu-row"><Grip id={x.id} name={x.name || 'group'} onKey={step(x.id, names, null)} />
-                      <input className="text" aria-label="Name of the group" value={x.name} placeholder="Name of the group" maxLength={20} onChange={e => put({ items: menu.items.map(y => (y === x ? { ...x, name: e.target.value } : y)) })} />
+                      <LineField aria-label="Name of the group" value={x.name} placeholder="Name of the group" maxLength={20} onChange={e => put({ items: menu.items.map(y => (y === x ? { ...x, name: e.target.value } : y)) })} />
                       <button type="button" className="quiet" title="Its pages go back to the bar" onClick={() => put({ items: menu.items.flatMap((y): Item[] => (y === x ? x.pages : [y])) })}>Ungroup</button></div>
                     <Gap id={`${x.id}/0`} off={!moving || big} />
                     {x.pages.map((p, k) => <div key={p}>{page(p, x.pages, x.id)}<Gap id={`${x.id}/${k + 1}`} off={!moving || big} /></div>)}

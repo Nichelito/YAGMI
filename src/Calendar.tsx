@@ -7,7 +7,7 @@ import { FrogAsk, FrogButton } from './Frog'
 import { useDrag } from './press'
 import { getPrefs, setPrefs, usePrefs } from './prefs'
 import { Frog, TaskCheck, TaskRow, useFrog, useOpenTask, useTaskFacts } from './TaskRow'
-import { Choice, DayNav, useAddLine } from './ui'
+import { Choice, DayNav, LineField, useAddLine } from './ui'
 
 const HOUR = 48
 type Drop = { kind: 'inbox' } | { kind: 'day' | 'week'; day: string } | { kind: 'time'; day: string; start: number } | { kind: 'frog'; day: string; id: string }
@@ -252,7 +252,7 @@ export function Calendar() {
           <aside>
             <section className="tray" data-drop="inbox" data-over={drop?.kind === 'inbox'}>
               <h2>Inbox</h2>
-              <form className="add-line" onSubmit={capture}><input className="text" value={title} onChange={e => setTitle(e.target.value)} placeholder="Type anything, press Enter" aria-label="Add to inbox" maxLength={200} enterKeyHint="done" /></form>
+              <form className="add-line" onSubmit={capture}><LineField value={title} onChange={e => setTitle(e.target.value)} placeholder="Type anything, press Enter" aria-label="Add to inbox" maxLength={200} enterKeyHint="done" /></form>
               {rows(inbox, 'inbox')}
               {inbox.length === 0 && <p className="hint">Empty. Everything has a place.</p>}
             </section>

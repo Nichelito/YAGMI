@@ -1,5 +1,5 @@
 // Small shared pieces, so that every menu, date, window and field in the app looks and behaves the same.
-import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ComponentProps, type CSSProperties, type FormEvent, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 import { addDays, addMonths, COLORS, dayLetters, goalIcon, monthName, monthOf, nameDay, range, shortDate, toDate, weekOf, type Data } from './logic'
 import { spotOf, useApp, type Spot } from './app-context'
 import { fromHsv, paint, readHex, toHsv } from './colors'
@@ -240,6 +240,25 @@ export function ColorPick({ value, onPick }: { value: string; onPick: (hex: stri
     </div>
   )
 }
+
+// ---- Fields with a limit ----
+
+/** From how many characters left on the counter shows. Very short names, such as those in the menu, get it for their last third. */
+const FROM = { line: 20, text: 400 }, BRIGHT = 20
+/** What is left to write: the redder, the less. Null while there is plenty. */
+export function countdown(length: number, limit: number, kind: keyof typeof FROM): { left: number; red: number } | null {
+  const left = Math.max(0, limit - length), from = kind === 'line' ? Math.min(FROM.line, Math.round(limit / 3)) : Math.min(FROM.text, limit)
+  return left > from ? null : { left, red: left <= BRIGHT || from <= BRIGHT ? 1 : (from - left) / (from - BRIGHT) }
+}
+const Left = ({ value, limit, kind }: { value: string; limit: number; kind: keyof typeof FROM }) => {
+  const c = countdown(value.length, limit, kind)
+  return c && <small className="left" data-none={!c.left || undefined} style={{ '--red': `${Math.round(c.red * 100)}%` } as CSSProperties} title={`${count(c.left, 'character')} left`} aria-hidden="true">{c.left}</small>
+}
+/** Every field with a limit is one of these two, so that nobody is stopped without seeing why. */
+export const LineField = ({ value, maxLength, className = '', ...rest }: ComponentProps<'input'> & { value: string; maxLength: number }) =>
+  <span className="counted"><input className={`text ${className}`.trim()} value={value} maxLength={maxLength} {...rest} /><Left value={value} limit={maxLength} kind="line" /></span>
+export const TextField = ({ value, maxLength, className = '', ...rest }: ComponentProps<'textarea'> & { value: string; maxLength?: number }) =>
+  <span className="counted"><textarea className={`text ${className}`.trim()} value={value} maxLength={maxLength} {...rest} />{maxLength && <Left value={value} limit={maxLength} kind="text" />}</span>
 
 // ---- Small signs ----
 

@@ -11,7 +11,7 @@ import { GoalActions, GoalProgress, useGoal } from './GoalParts'
 import { howOften } from './HabitLine'
 import { ItemNotes } from './NotePop'
 import { Frog, PRIORITIES, TaskCheck, TaskRow, useFrog } from './TaskRow'
-import { count, Finished, linkOptions, Modal, number, Pick, readLink, useAddLine } from './ui'
+import { count, Finished, LineField, linkOptions, Modal, number, Pick, readLink, useAddLine } from './ui'
 import { cover, HELP, useImage } from './Vision'
 
 const percent = (r: number | null) => (r === null ? '–' : `${Math.round(r * 100)}%`)
@@ -123,7 +123,7 @@ function TaskView({ task: t }: { task: Task }) {
       <p className="hint" data-late={p.late && !t.doneDay}>{facts.join(' · ')}</p>
       {t.isProject && !t.persistent && steps.length > 0 && <div className="progress-line" role="progressbar" aria-label="Progress" aria-valuemin={0} aria-valuemax={steps.length} aria-valuenow={done}><i style={{ width: `${(done / steps.length) * 100}%` }} /></div>}
       {open.length > 0 && rows(open)}
-      {!t.projectId && !t.doneDay && <form className="add-line" onSubmit={line.submit}><input className="text" aria-label="Add a step" placeholder={t.persistent ? 'Add to the list' : t.isProject ? 'Next step' : 'Add a step, to make it a project'} value={line.text} maxLength={200} onChange={e => line.setText(e.target.value)} /></form>}
+      {!t.projectId && !t.doneDay && <form className="add-line" onSubmit={line.submit}><LineField aria-label="Add a step" placeholder={t.persistent ? 'Add to the list' : t.isProject ? 'Next step' : 'Add a step, to make it a project'} value={line.text} maxLength={200} onChange={e => line.setText(e.target.value)} /></form>}
       {done > 0 && <Finished label={<>Completed <span>{done}</span></>} items={finished}>{rows}</Finished>}
       {t.isProject && !t.persistent && (t.doneDay || (steps.length > 0 && done === steps.length)) && <button className={t.doneDay ? 'quiet' : 'primary'} onClick={e => toggleTask(t, e.currentTarget)}>{t.doneDay ? 'Reopen' : 'Finish project'}</button>}
     </>

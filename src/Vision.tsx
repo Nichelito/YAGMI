@@ -8,7 +8,7 @@ import { paint } from './colors'
 import { EmojiPicker } from './EmojiPicker'
 import { download, shrink } from './image'
 import { usePress } from './press'
-import { AreaPick, ColorPick, count, Finished, Modal, useSave } from './ui'
+import { AreaPick, ColorPick, count, Finished, LineField, Modal, TextField, useSave } from './ui'
 
 export const useImage = (id: string | null) => useLiveQuery(async () => (id ? ((await db.images.get(id))?.data ?? '') : ''), [id], '')
 export const cover = (data: string) => (data ? ({ backgroundImage: `url("${data}")` } as CSSProperties) : undefined)
@@ -59,8 +59,8 @@ export function VisionForm({ vision, statement = false }: { vision: Dream | null
       {() => (
         <form onSubmit={save}>
           <h2>{statement ? 'Your life statement' : vision ? 'Edit vision' : 'New vision'}</h2>
-          {statement ? <label className="field">Who will you be, what will you give in return, and by when?<textarea className="text" autoFocus rows={4} value={f.name} onChange={e => put({ name: e.target.value })} maxLength={1200} placeholder={`I${me?.name ? `, ${me.name},` : ''} will … In return I will give … By … I will have …`} /></label>
-            : <label className="field">What is the dream?<input className="text" autoFocus={!vision} required value={f.name} onChange={e => put({ name: e.target.value })} maxLength={100} placeholder={example} /></label>}
+          {statement ? <label className="field">Who will you be, what will you give in return, and by when?<TextField autoFocus rows={4} value={f.name} onChange={e => put({ name: e.target.value })} maxLength={1200} placeholder={`I${me?.name ? `, ${me.name},` : ''} will … In return I will give … By … I will have …`} /></label>
+            : <label className="field">What is the dream?<LineField autoFocus={!vision} required value={f.name} onChange={e => put({ name: e.target.value })} maxLength={100} placeholder={example} /></label>}
           <div className="row"><EmojiPicker value={f.icon} onPick={icon => put({ icon })} label="Emoji" />{!statement && <AreaPick value={f.areaId} onPick={areaId => put({ areaId })} />}<ColorPick value={f.color} onPick={color => put({ color })} /></div>
           {!statement && <p className="hint">Goals, projects, tasks and habits linked to it take this colour and area.</p>}
           <fieldset><legend>Picture</legend><ImageField value={shown} onChange={image => put({ image })} /></fieldset>

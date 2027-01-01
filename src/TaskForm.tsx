@@ -6,7 +6,7 @@ import { EmojiPicker } from './EmojiPicker'
 import { LookFields } from './LookFields'
 import { useExample } from './examples'
 import { ItemNotes, NoteField } from './NotePop'
-import { Choice, DayPicker, linkId, linkOptions, Modal, Pick, readLink, useSave } from './ui'
+import { Choice, DayPicker, LineField, linkId, linkOptions, Modal, Pick, readLink, useSave } from './ui'
 
 const LENGTHS = [[15, '15 min'], [30, '30 min'], [45, '45 min'], [60, '1 hour'], [90, '1.5 hours'], [120, '2 hours'], [180, '3 hours'], [240, '4 hours']] as const
 interface Step { id: string | null; title: string }
@@ -18,7 +18,7 @@ function Steps({ value, onChange, list }: { value: Step[]; onChange: (s: Step[])
     <div className="steps-field" ref={box}>
       {[...value, { id: null, title: '' }].map((s, i) => (
         <div className="row" key={i}>
-          <input className="text" aria-label={`Step ${i + 1}`} placeholder={i < value.length ? '' : list ? 'Add to the list' : i ? 'Next step' : 'First step'} value={s.title} maxLength={200}
+          <LineField aria-label={`Step ${i + 1}`} placeholder={i < value.length ? '' : list ? 'Add to the list' : i ? 'Next step' : 'First step'} value={s.title} maxLength={200}
             onChange={e => onChange(i < value.length ? value.map((x, k) => (k === i ? { ...x, title: e.target.value } : x)) : [...value, { id: null, title: e.target.value }])}
             onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); box.current!.querySelectorAll('input')[i + 1]?.focus() } }} />
           {i < value.length && <button type="button" className="quiet danger-quiet" aria-label={`Remove step ${i + 1}`} onClick={() => onChange(value.filter((_, k) => k !== i))}>✕</button>}
@@ -66,7 +66,7 @@ export function TaskForm({ task: t, project = false, preset = {} }: { task: Task
           <h2>{t ? 'Edit' : 'New'} {kind}</h2>
           <div className="name-row">
             {isProject && <EmojiPicker value={f.icon} onPick={icon => put({ icon })} label="Emoji" optional />}
-            <label className="field">{isProject ? 'Name' : 'What needs doing?'}<input className="text" autoFocus={!t} required value={f.title} maxLength={200} placeholder={example} onChange={e => put({ title: e.target.value })} /></label>
+            <label className="field">{isProject ? 'Name' : 'What needs doing?'}<LineField autoFocus={!t} required value={f.title} maxLength={200} placeholder={example} onChange={e => put({ title: e.target.value })} /></label>
           </div>
           {isProject && <Choice label="Kind" value={f.persistent ? 1 : 0} onPick={v => put({ persistent: !!v })} options={[[0, 'Project'], [1, 'Persistent list']]} />}
           {f.persistent ? <p className="hint">A persistent list, such as shopping, is never finished.</p> : isProject ? (

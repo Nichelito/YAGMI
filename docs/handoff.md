@@ -1,6 +1,6 @@
 # Handoff
 
-Written on January 1, 2027, for whoever continues this project, human or AI. The code it describes is version 0.4.0.
+Written on January 2, 2027, for whoever continues this project, human or AI. The code it describes is version 0.4.1.
 
 Read this first, then [requirements.md](requirements.md), which holds the screens, the rules and the decisions. When something changes, update these two files, so that they stay true.
 
@@ -8,32 +8,19 @@ The previous AI wrote both the code and this document. Take what is said here ab
 
 ## The plan, in this order
 
-The owner of the project, Nichelito, set this sequence. **The next step is step 4,** starting with what Nichelito says about 0.4.0 (colours, archive and trash in the journal, and types to hide, duplicate, delete and arrange).
+The owner of the project, Nichelito, set this sequence on January 2, 2027. The journal and the notes are finished. **The next step is step 1, the timers.** None of these has been discussed in detail: ask first, build after the green light.
 
-### 1. Full audit of the code: done
+1. **Timers**, under Tools: countdown, stopwatch, intervals (Pomodoro, Tabata, box breathing, your own). The idea that time could count towards a habit, such as "Deep work, 90 min", was mentioned, not agreed.
+2. **Routines:** several steps in a row that guide from one to the next, each with its own time if wanted. For example a morning routine: stretch 5 min, meditate 10 min, write 15 min. Probably a part of the timers, so **design steps 1 and 2 together**, even if they are built one after the other.
+3. **Holiday mode:** a pause for some days, in which streaks and momentum don't suffer.
+4. **Achievements**
+5. **Exercise:** plan and record workouts, with sets, repetitions and weights.
+6. **Encryption** of the vault
+7. **Android, then sync** between devices (perhaps a hosted, encrypted one), then other users
 
-The structure is sound and can carry the plan. The weak spots were speed with years of data, and what happens when something goes wrong.
-
-### 2. Decide what to do with the findings: done
-
-Agreed and built: everything under the hood that changes no function and no layout, see "Faster and sturdier" below.
+Still wanted for the browser version, from an early audit: settings that come along to a new device, a life statement in a backup that isn't lost when a name was typed first, and a way back to exactly what a backup holds. The Linux app solves all three with vaults and dated copies.
 
 Agreed to leave as it is: the **Dashboard**. It repeats parts of Today, and Nichelito wants to keep it that way. Nothing gets removed from a page for the sake of tidiness.
-
-Still wanted from that audit, in the browser version: settings that come along to a new device, a life statement in a backup that isn't lost when a name was typed first, and a way back to exactly what a backup holds. The Linux app solves all three in its own way, with vaults and dated copies. Notes have a trash since 0.3.0, the rest only has "Undo" right after deleting.
-
-### 3. The Linux app: done
-
-See "The Linux app" below.
-
-### 4. Continue
-
-Feedback, improvements, enhancements and new features. Named so far, in no fixed order:
-
-- Encryption of the vault
-- Timers, under Tools: countdown, stopwatch, intervals (Pomodoro, Tabata, box breathing, your own)
-- Achievements
-- Later: Android, sync between devices (perhaps a hosted, encrypted one), then other users
 
 ## What exists
 
@@ -54,6 +41,7 @@ How it came to be:
 | 0.3.0 | The journal with templates, the Day Score, notes with formatting, an archive and a trash, several notes on one item, sounds in three levels, changing examples, red delete buttons, updates with one press |
 | 0.3.1 | Says once that the app was updated. Made to try the update with one press from 0.3.0 |
 | 0.4.0 | After Nichelito tried 0.3.1 and confirmed everything, one-press update and sounds included: archive and trash for journal entries, colours in the list, signs on hover, types that can be duplicated, hidden, deleted and dragged, a red * on mandatory fields, warnings before anything is gone for good |
+| 0.4.1 | Every field with a limit counts down what is left to write |
 
 ### What was tested, and what wasn't
 
@@ -182,6 +170,8 @@ Every push to `main` runs all tests, and publishes the app only if they pass. Th
 
 - **Data that was entered must survive every update.** Test with the version before, with data in it.
 - **The repository is public.** Nothing personal goes in: no dreams, names, notes, or data from a real backup.
+- **The repository has to stay public** for now. The browser version is published from it, which GitHub only does for free from public ones, and the Linux app looks there for updates without an account. Making it private would stop both.
+- **A new field with a limit** is a `LineField` or a `TextField` from `src/ui.tsx`. They bring the counter along.
 - Tests pass before anything is pushed.
 - Quotes in the app are real, and checked against their source.
 

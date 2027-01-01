@@ -4,7 +4,7 @@ import { useApp } from './app-context'
 import { paint } from './colors'
 import { Grouped, ListBar, useListed } from './ListBar'
 import { Dots, PriorityMark, TaskRow, useOpenTask } from './TaskRow'
-import { Chevron, useAddLine } from './ui'
+import { Chevron, LineField, useAddLine } from './ui'
 
 /** How many open tasks a card shows. The rest is one press away. */
 const SHOWN = 3
@@ -26,7 +26,7 @@ function Project({ project: p }: { project: Task }) {
         <>
           {more > 0 && <button className="quiet more" onClick={() => view('tasks', p.id)}>{more} more<Chevron /></button>}
           <ul className="tasks">{open.slice(0, SHOWN).map(t => <li key={t.id}><TaskRow task={t} hide={{ project: true, look: !t.override }} /></li>)}</ul>
-          <form className="add-line" onSubmit={submit}><input className="text" value={step} onChange={e => setStep(e.target.value)} placeholder={p.persistent ? 'Add to the list' : 'Next step'} aria-label={`Add to ${p.title}`} maxLength={200} enterKeyHint="done" /></form>
+          <form className="add-line" onSubmit={submit}><LineField value={step} onChange={e => setStep(e.target.value)} placeholder={p.persistent ? 'Add to the list' : 'Next step'} aria-label={`Add to ${p.title}`} maxLength={200} enterKeyHint="done" /></form>
         </>
       )}
       {!p.persistent && (p.doneDay || (steps.length > 0 && done === steps.length)) && (

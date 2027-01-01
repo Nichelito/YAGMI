@@ -11,7 +11,7 @@ import { EmojiPicker } from './EmojiPicker'
 import { useExample } from './examples'
 import { MenuEditor } from './MenuEditor'
 import { setPrefs, usePrefs } from './prefs'
-import { Check, Choice } from './ui'
+import { Check, Choice, LineField } from './ui'
 
 function AreaRow({ area }: { area: Area }) {
   const { notify } = useApp()
@@ -27,7 +27,7 @@ function AreaRow({ area }: { area: Area }) {
   return (
     <li>
       <EmojiPicker value={area.icon} onPick={icon => void editArea(area.id, { icon })} label={`Icon of ${area.name}`} />
-      <input className="text" aria-label={`Name of ${area.name}`} value={name} maxLength={30} onChange={e => setName(e.target.value)} onBlur={save} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur() }} />
+      <LineField aria-label={`Name of ${area.name}`} value={name} maxLength={30} onChange={e => setName(e.target.value)} onBlur={save} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur() }} />
       <button className="quiet danger-quiet" aria-label={`Delete ${area.name}`} onClick={remove}>Delete</button>
     </li>
   )
@@ -50,7 +50,7 @@ function Areas() {
       <ul className="areas">{areas.map(a => <AreaRow key={a.id} area={a} />)}</ul>
       <form className="areas-new" onSubmit={submit}>
         <EmojiPicker value={icon} onPick={setIcon} label="Icon of the new area" />
-        <input className="text" aria-label="New area" placeholder={example} value={name} maxLength={30} onChange={e => setName(e.target.value)} />
+        <LineField aria-label="New area" placeholder={example} value={name} maxLength={30} onChange={e => setName(e.target.value)} />
         <button className="primary">Add area</button>
       </form>
     </section>
@@ -90,7 +90,7 @@ export function Settings() {
       <h1>Settings</h1>
       <section>
         <h2>You</h2>
-        <label className="field">Your name<input className="text" value={name} maxLength={40} placeholder="Bruce" onChange={e => setName(e.target.value)} onBlur={() => { if (name.trim() !== (profile?.name ?? '')) void saveProfile(profile, { name: name.trim() }) }} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur() }} /></label>
+        <label className="field">Your name<LineField value={name} maxLength={40} placeholder="Bruce" onChange={e => setName(e.target.value)} onBlur={() => { if (name.trim() !== (profile?.name ?? '')) void saveProfile(profile, { name: name.trim() }) }} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur() }} /></label>
       </section>
       <section>
         <h2>Display</h2>

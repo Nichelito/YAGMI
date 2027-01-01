@@ -6,7 +6,7 @@ import { EmojiPicker } from './EmojiPicker'
 import { LookFields } from './LookFields'
 import { useExample } from './examples'
 import { ItemNotes, NoteField } from './NotePop'
-import { Check, Choice, Choices, linkId, linkOptions, Modal, Pick, readLink, readNumber, useSave, weekdayOptions } from './ui'
+import { Check, Choice, Choices, LineField, linkId, linkOptions, Modal, Pick, readLink, readNumber, useSave, weekdayOptions } from './ui'
 
 const KINDS = [['day', 'Daily'], ['week', 'Weekly'], ['month', 'Monthly'], ['every', 'Every few days']] as const
 const ALL = [0, 1, 2, 3, 4, 5, 6]
@@ -64,7 +64,7 @@ export function HabitForm({ habit, preset = {} }: { habit: Habit | null; preset?
           <h2>{habit ? 'Edit habit' : 'New habit'}</h2>
           <div className="name-row">
             <EmojiPicker value={f.icon} onPick={icon => put({ icon })} label="Emoji" optional />
-            <label className="field">Name<input className="text" autoFocus={!habit} value={f.name} onChange={ev => put({ name: ev.target.value })} placeholder={example} maxLength={60} required /></label>
+            <label className="field">Name<LineField autoFocus={!habit} value={f.name} onChange={ev => put({ name: ev.target.value })} placeholder={example} maxLength={60} required /></label>
           </div>
           <div>
             <Choice label="Importance" value={f.must ? 1 : 0} onPick={v => put({ must: !!v })} options={[[1, 'Must'], [0, 'Nice-to']]} />
@@ -105,7 +105,7 @@ export function HabitForm({ habit, preset = {} }: { habit: Habit | null; preset?
                       {f.leveled && <label className="field">Commit<input className="text" inputMode="decimal" required placeholder="20" value={f.min} onChange={ev => put({ min: ev.target.value })} /></label>}
                       <label className="field">Target<input className="text" inputMode="decimal" required placeholder="30" value={f.target} onChange={ev => put({ target: ev.target.value })} /></label>
                       {f.leveled && <label className="field">Bonus<input className="text" inputMode="decimal" required placeholder="40" value={f.bonus} onChange={ev => put({ bonus: ev.target.value })} /></label>}
-                      {!feeding && <label className="field">Unit<input className="text" value={f.unit} onChange={ev => put({ unit: ev.target.value })} placeholder="pages" maxLength={20} /></label>}
+                      {!feeding && <label className="field">Unit<LineField value={f.unit} onChange={ev => put({ unit: ev.target.value })} placeholder="pages" maxLength={20} /></label>}
                     </div>
                     {feeding && <div className="lock sub"><p className="lock-line">🔒 <span>Unit taken from <b>{goal.name}</b>: <b>{goal.unit || 'no unit'}</b></span></p><button type="button" className="quiet" onClick={() => put({ feeding: false, unit: goal.unit })}>Unlock, and stop counting towards it</button></div>}
                     {was && was.n > 0 && <p className="hint sub">The {was.n} {was.unit} counted so far stay in its history. The total starts again in {unit || 'the new unit'}.</p>}

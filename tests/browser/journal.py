@@ -113,6 +113,11 @@ with sync_playwright() as p:
     step('a quote comes back, and the score is on the dashboard', f)
 
     def f():
+        left = lambda: (g.locator('dialog[open] .left').all_inner_texts(), [round(float(x.replace('%', ''))) for x in g.eval_on_selector_all('dialog[open] .left', 'l=>l.map(e=>e.style.getPropertyValue("--red"))')]); go('journal'); g.click('text="Add Entry"'); W(200); g.click('.type-open:has-text("Gratitude")'); W(200); g.click('text="Change"'); W(200); g.click('.month button:not([data-out="true"]):text-is("27")'); g.click('text="Start"'); W(300); r = [left()]
+        typed('x' * 60); r += [left()]; typed('y' * 90); W(200); r += [left(), len(g.input_value('dialog[open] textarea >> nth=0')), g.locator('dialog[open] .left').first.evaluate('e=>getComputedStyle(e).fontWeight')]; key('Escape'); W(300)
+        go('tasks'); g.click('text="Add task"'); W(200); g.fill('dialog[open] .field input >> nth=0', 'x' * 179); W(100); r += [left()]; typed('y'); W(100); r += [left()]; typed('z' * 30); W(100); r += [left()]; key('Escape'); W(200); g.click('text="Discard changes"'); W(200); go('journal'); g.hover('.entry-line:has-text("Gratitude"):has-text("Sunday")'); g.click('.entry-line:has-text("Gratitude"):has-text("Sunday") [aria-label^="Delete"]'); W(200); return r
+    step('what is left to write', f)
+    def f():
         go('settings'); g.click('.switch:has-text("Day Score")'); g.click('.switch:has-text("Gratitude")'); W(200); go('today'); g.click('[aria-label="Previous day"]'); W(200); r = [texts('.day-score')]; g.click('[aria-label="Next day"]'); W(200); r += [texts('.day-score')]
         go('journal'); g.hover('.entry-line:has-text("Wins")'); g.click('[aria-label="Delete Wins, today"]'); W(300); g.hover('.entry-line:has-text("Day Score")'); g.click('[aria-label="Delete Day Score, today"]'); W(300); go('today'); r += [texts('.day-score button')]; g.click('.day-score button'); W(300); typed('Again'); g.click('text="Complete"'); W(500); r += [windows(), texts('.day-score')]; go('settings'); g.click('.switch:has-text("Day Score")'); g.click('.switch:has-text("Gratitude")'); W(200); return r
     step('what the evening asks can be chosen', f)

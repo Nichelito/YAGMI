@@ -11,7 +11,7 @@ import { EmojiPicker } from './EmojiPicker'
 import { setPrefs, usePrefs } from './prefs'
 import { useDrag, usePress } from './press'
 import { RichText } from './RichText'
-import { Check, Choice, ColorPick, count, Modal, MonthPanel, PopButton, Sign, useSave } from './ui'
+import { Check, Choice, ColorPick, count, LineField, Modal, MonthPanel, PopButton, Sign, TextField, useSave } from './ui'
 
 /** `entry` is how it was saved a moment ago. `evening` came from the Today page: what is left of the evening's three follows. */
 export type JournalWin = { what: 'pick' } | { what: 'start'; template: string } | { what: 'write'; template: string; day: string; evening?: boolean; step?: number; entry?: Entry } | { what: 'read'; entry: string; trash?: boolean } | { what: 'new' } | { what: 'template'; id: string | null; from?: string } | { what: 'offer'; day: string }
@@ -131,9 +131,8 @@ function Answer({ field: f, entry: e, first, onChange }: { field: Field; entry: 
   return (
     <Tag className="answer">{f.label && <span className="answer-name">{f.label}</span>}
       {f.kind === 'number' ? <span className="box number"><NumberField field={f} value={typeof v === 'number' ? v : undefined} onChange={onChange} />{must}</span> : (
-        <span className="box"><textarea className={`text ${f.limit ? 'short' : ''}`} data-first={first || undefined} aria-label={f.label || 'Your answer'} aria-required={f.required} rows={f.limit ? 2 : 5} maxLength={f.limit ?? undefined} value={text} onChange={ev => onChange(ev.target.value)} />{must}</span>
+        <span className="box"><TextField className={f.limit ? 'short' : ''} data-first={first || undefined} aria-label={f.label || 'Your answer'} aria-required={f.required} rows={f.limit ? 2 : 5} maxLength={f.limit ?? undefined} value={text} onChange={ev => onChange(ev.target.value)} />{must}</span>
       )}
-      {f.limit && text.length > f.limit - 40 && <small className="left">{f.limit - text.length} left</small>}
     </Tag>
   )
 }
@@ -256,7 +255,7 @@ function FieldRow({ field: f, only, onChange, onRemove }: { field: Field; only: 
   return (
     <div className="field-row">
       <Choice label="Kind of answer" value={f.kind} options={[['text', 'Text'], ['number', 'Number']]} onPick={kind => onChange({ kind })} />
-      <input className="text" aria-label="Name of this field" placeholder="Name (optional)" maxLength={60} value={f.label} onChange={e => onChange({ label: e.target.value })} />
+      <LineField aria-label="Name of this field" placeholder="Name (optional)" maxLength={60} value={f.label} onChange={e => onChange({ label: e.target.value })} />
       {f.kind === 'number' && <span className="row range">{num('min')} to {num('max')}</span>}
       <Check on={f.required} onChange={required => onChange({ required })}>Mandatory</Check>
       {!only && <button type="button" className="mini danger-quiet" aria-label="Remove this field" title="Remove this field" onClick={onRemove}>✕</button>}
@@ -268,7 +267,7 @@ function QuestionPart({ q, n, of, onChange, onMove, onRemove }: { q: Question; n
   return (
     <section className="question-part">
       <div className="row question-head"><h3>Question {of > 1 ? n + 1 : ''}</h3>{of > 1 && <span className="row"><button type="button" className="mini" aria-label="Move up" title="Move up" disabled={!n} onClick={() => onMove(-1)}>↑</button><button type="button" className="mini" aria-label="Move down" title="Move down" disabled={n === of - 1} onClick={() => onMove(1)}>↓</button><button type="button" className="mini danger-quiet" aria-label={`Remove question ${n + 1}`} title="Remove this question" onClick={onRemove}>✕</button></span>}</div>
-      <textarea className="text" rows={1} aria-label={`Question ${n + 1}`} placeholder="What do you want to ask?" value={q.text} maxLength={400} onChange={e => onChange({ text: e.target.value })} />
+      <TextField rows={1} aria-label={`Question ${n + 1}`} placeholder="What do you want to ask?" value={q.text} maxLength={400} onChange={e => onChange({ text: e.target.value })} />
       <textarea className="text small" rows={2} aria-label="Instruction" placeholder="A description or an instruction (optional)" value={q.hint} onChange={e => onChange({ hint: e.target.value })} />
       {deeper && <textarea className="text small" rows={3} aria-label="Go deeper" placeholder="Go deeper: folded away until it is opened (optional)" value={q.more} onChange={e => onChange({ more: e.target.value })} />}
       {q.fields.map(f => <FieldRow key={f.id} field={f} only={q.fields.length === 1} onChange={c => onChange({ fields: q.fields.map(x => (x.id === f.id ? { ...x, ...c } : x)) })} onRemove={() => onChange({ fields: q.fields.filter(x => x.id !== f.id) })} />)}
@@ -313,8 +312,8 @@ function TemplateForm({ template: old, from }: { template: Template | null; from
           <h2>{old ? (fixed ? old.name : 'Edit template') : from ? `A copy of ${from.name}` : 'New template'}</h2>
           {fixed ? <><p className="hint">YAGMI builds on this one, so its questions stay as they are. The emoji and the colour are yours to choose.</p><div className="row"><EmojiPicker value={t.icon} onPick={icon => put({ icon })} label="Emoji" /></div></> : (
             <>
-              <div className="name-row"><EmojiPicker value={t.icon} onPick={icon => put({ icon })} label="Emoji" /><label className="field">Title<input className="text" autoFocus={!old} value={t.name} maxLength={40} placeholder="Morning pages" onChange={e => put({ name: e.target.value })} /></label></div>
-              <label className="field">Subtitle (optional)<input className="text" value={t.subtitle} maxLength={60} onChange={e => put({ subtitle: e.target.value })} /></label>
+              <div className="name-row"><EmojiPicker value={t.icon} onPick={icon => put({ icon })} label="Emoji" /><label className="field">Title<LineField autoFocus={!old} value={t.name} maxLength={40} placeholder="Morning pages" onChange={e => put({ name: e.target.value })} /></label></div>
+              <label className="field">Subtitle (optional)<LineField value={t.subtitle} maxLength={60} onChange={e => put({ subtitle: e.target.value })} /></label>
               <label className="field">Description (optional)<textarea className="text" rows={2} value={t.description} placeholder="What it is for. Shown before you start." onChange={e => put({ description: e.target.value })} /></label>
             </>
           )}
