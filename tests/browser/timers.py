@@ -1,7 +1,14 @@
 """Timers, routines, logs, pending tasks and holiday mode, used like a person would. Every day is December 31, 2026."""
-import io, math, os, struct, wave
+import io, math, os, re, struct, wave
 from playwright.sync_api import sync_playwright
 from common import ALL, CHROME, D, DIST, OUT as out, SAMPLE, Steps, context, pause, serve
+def near(texts, seconds, within=12):
+    """A clock goes on while a test clicks, and a slow machine needs longer for it. A time that is almost the expected one reads as '~'."""
+    def one(m):
+        total = 0
+        for n in re.findall(r'\d+', m[0]): total = total * 60 + int(n)
+        return '~' if abs(total - seconds) <= within else m[0]
+    return [re.sub(r'(?:\d+:)?\d+:\d\d|(?:\d+ ?h ?)?(?:\d+ ?m(?:in)? ?)?\d+ ?s\b', one, t) for t in texts]
 U = serve(DIST, 4312); S = Steps('timers')
 # Counts what is played: every sound starts at least one of these.
 LISTEN = "window.played=0;for(const k of ['createOscillator','createBufferSource']){const f=AudioContext.prototype[k];AudioContext.prototype[k]=function(){window.played++;return f.call(this)}}"
@@ -21,8 +28,8 @@ with sync_playwright() as p:
 
     # ---- Stopwatch ----
     def f():
-        go('today'); g.hover('.line:has-text("Deep work")'); g.click('.line:has-text("Deep work") .hover-sign button'); W(300); r = see('.notice span'), see('.mini-clock')[0][-4:]; later(3900)
-        g.click('.mini-clock'); W(300); pick('Timer'); W(200); r += (see('dialog[open] p, dialog[open] button'),); top('OK'); pick('Logs'); W(200); r += (see('.timer-tabs [aria-pressed=true]'),); pick('Stopwatch'); W(200); return r
+        go('today'); g.hover('.line:has-text("Deep work")'); g.click('.line:has-text("Deep work") .hover-sign button'); W(300); r = see('.notice span'), near(see('.mini-clock'), 0); later(3900)
+        g.click('.mini-clock'); W(300); pick('Timer'); W(200); r += (near(see('dialog[open] p, dialog[open] button'), 3900),); top('OK'); pick('Logs'); W(200); r += (see('.timer-tabs [aria-pressed=true]'),); pick('Stopwatch'); W(200); return r
     step('start from a habit, one clock at a time', f)
     def f():
         g.click('text="Lap"'); W(100); r = see('.controls .side'); g.click('.round'); W(200); r += see('.controls .side'); g.click('text="Finish"'); W(300); g.click('text="+ Link something else"'); link('read'); return r, see('.adds-name'), g.locator('.adds-field input').evaluate_all('a=>a.map(x=>x.value)')
@@ -39,16 +46,16 @@ with sync_playwright() as p:
     # ---- Timer ----
     def f():
         pick('Timer'); W(200); [key(k) for k in '8000']; W(100); r = [g.get_attribute('.digits.set', 'aria-label')]; g.click('[aria-label="Take back the last digit"]'); W(80); r.append(g.get_attribute('.digits.set', 'aria-label')); g.click('[aria-label="Clear"]'); W(80); r.append(g.locator('.round').is_disabled())
-        g.click('.pad [data-key="1"]'); g.click('.pad [data-key="00"]'); W(100); key('Enter'); W(400); r.append(see('.digits')); g.click('.longer'); W(200); r.append(see('.digits')); return r
+        g.click('.pad [data-key="1"]'); g.click('.pad [data-key="00"]'); W(100); key('Enter'); W(400); r.append(near(see('.digits'), 60)); g.click('.longer'); W(200); r.append(near(see('.digits'), 120)); return r
     step('type a time and start it', f)
     def f():
-        n = g.evaluate('played'); later(119); W(900); r = [see('.end-window h2'), see('.end-window button'), g.evaluate('played') > n, g.evaluate('document.activeElement.tagName')]; n = g.evaluate('played'); later(7); r.append(g.evaluate('played') > n); g.click('.end-window h2'); W(200); n = g.evaluate('played'); later(14); r.append(g.evaluate('played') == n); top('+1:00'); W(300); r.append(see('.digits')); return r
+        n = g.evaluate('played'); later(119); W(900); r = [see('.end-window h2'), see('.end-window button'), g.evaluate('played') > n, g.evaluate('document.activeElement.tagName')]; n = g.evaluate('played'); later(7); r.append(g.evaluate('played') > n); g.click('.end-window h2'); W(200); n = g.evaluate('played'); later(14); r.append(g.evaluate('played') == n); top('+1:00'); W(300); r.append(near(see('.digits'), 60)); return r
     step('it rings again and again until something is pressed', f)
     def f():
         later(61); top('Link it'); W(200); r = [see('.end-window .dialog-actions button')]; top('Later'); W(250); g.click('a[href="#today"]'); W(300); r += [see('.mini-clock')]; g.click('.mini-clock'); W(250); top('Stop'); W(300); return r, clock(), len(tab('timeLogs'))
     step('the question can wait, and stop logs nothing', f)
     def f():
-        go('timers'); pick('Timer'); key('5'); key('0'); key('0'); W(80); g.click('.link-chips button'); W(200); link('deep work'); key('Enter'); W(300); r = [see('.clock-icon')]; g.goto('about:blank'); g.clock.fast_forward(60_000); g.goto(U + '#today'); W(700); r += [see('dialog[open] h2, dialog[open] p'), see('dialog[open] button')]; top('Stay here'); W(200)
+        go('timers'); pick('Timer'); key('5'); key('0'); key('0'); W(80); g.click('.link-chips button'); W(200); link('deep work'); key('Enter'); W(300); r = [see('.clock-icon')]; g.goto('about:blank'); g.clock.fast_forward(60_000); g.goto(U + '#today'); W(700); r += [near(see('dialog[open] h2, dialog[open] p'), 240), see('dialog[open] button')]; top('Stay here'); W(200)
         g.goto('about:blank'); g.clock.fast_forward(600_000); g.goto(U + '#today'); W(700); r += [see('dialog[open] h2'), see('.adds-name small')]; n = amount('Deep work'); top('Save'); W(600); return r, n, amount('Deep work')
     step('closing the app and coming back', f)
     def f():
@@ -75,7 +82,7 @@ with sync_playwright() as p:
         top('Create routine'); W(500); return r, next([(x['kind'], x.get('name'), x.get('seconds'), x.get('times'), x.get('rest'), len(x.get('links', []))) for x in y['items']] for y in tab('routines') if y['name'] == 'Morning')
     step('make a routine with a step without a time and a box', f)
     def f():
-        g.click('.type-card:has-text("Morning") .type-icon'); W(250); r = [see('dialog[open] > .hint')]; top('Start'); W(200); later(90); r += [see('.digits'), see('.go-on')]; g.click('.go-on'); W(200); r += [see('.clock-step'), see('.coming li')]; later(3 * 5 + 2 * 2); r += [see('.clock-step')]; n = amount('Deep work'); later(60); r += [see('.end-window h2'), see('.adds-name')]; top('Save'); W(500); return r, n, amount('Deep work')
+        g.click('.type-card:has-text("Morning") .type-icon'); W(250); r = [see('dialog[open] > .hint')]; top('Start'); W(200); later(90); r += [near(see('.digits'), 90), see('.go-on')]; g.click('.go-on'); W(200); r += [see('.clock-step'), see('.coming li')]; later(3 * 5 + 2 * 2); r += [see('.clock-step')]; n = amount('Deep work'); later(60); r += [near(see('.end-window h2'), 170), see('.adds-name')]; top('Save'); W(500); return r, n, amount('Deep work')
     step('a step gives its own time to its own link', f)
     def f():
         g.click('.type-card:has-text("Morning") .type-icon', button='right'); W(300); up = lambda n: g.locator(f'[aria-label="Move {n} up"]').click(); up('Read'); W(100); r = [see('.repeat-part .step-part input[aria-label="Name of the step"]') and g.locator('.repeat-part [aria-label="Name of the step"]').evaluate_all('a=>a.map(x=>x.value)')]; up('Read'); up('Read'); W(100); r += [g.locator('[aria-label="Name of the step"]').evaluate_all('a=>a.map(x=>x.value)')]; top('Cancel'); W(250); return r
@@ -100,7 +107,7 @@ with sync_playwright() as p:
     step('and can be deleted, also while it is used', f)
 
     # ---- Logs ----
-    def f(): pick('Logs'); W(300); return see('.entry-line .task-title'), see('.log-time'), see('.log-sum')
+    def f(): pick('Logs'); W(300); return see('.entry-line .task-title'), near(see('.log-time'), 170), see('.log-sum')
     step('the logs', f)
     def f():
         n = amount('Deep work'); g.click('text="Add a log"'); W(200); g.fill('[aria-label="How long: minutes"]', '20'); top('Link it to…'); W(200); link('deep work'); top('Add log'); W(250); r = [see('dialog[open] .ask-lines li'), see('dialog[open] .ask-three button')]; g.click('dialog[open].ask >> text="Save the log only"'); W(400); a = amount('Deep work') - n

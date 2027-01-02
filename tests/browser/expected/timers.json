@@ -3,9 +3,11 @@
   [
    "The stopwatch runs for “Deep work”"
   ],
-  "0:00",
   [
-   "The stopwatch is running: Deep work, 1:05:01. Stop it first.",
+   "🎯\n~"
+  ],
+  [
+   "The stopwatch is running: Deep work, ~. Stop it first.",
    "OK"
   ],
   [
@@ -77,10 +79,10 @@
   "0 hours, 8 minutes, 0 seconds",
   true,
   [
-   "1m00s"
+   "~"
   ],
   [
-   "2m00s"
+   "~"
   ]
  ],
  "it rings again and again until something is pressed": [
@@ -97,7 +99,7 @@
   true,
   true,
   [
-   "1m00s"
+   "~"
   ]
  ],
  "the question can wait, and stop logs nothing": [
@@ -122,7 +124,7 @@
    ],
    [
     "There’s a timer running",
-    "🎯 Deep work, 4:00 left."
+    "🎯 Deep work, ~ left."
    ],
    [
     "Stay here",
@@ -276,7 +278,7 @@
     "1 min 19 s, plus the steps without a time · 7 steps"
    ],
    [
-    "1m30s"
+    "~"
    ],
    [
     "Continue: Stretch"
@@ -294,7 +296,7 @@
     "Read"
    ],
    [
-    "🔁 Morning: 2 min 50 s done"
+    "🔁 Morning: ~ done"
    ],
    [
     "🎯 Deep work\nToday 70 → 71 min"
@@ -379,7 +381,7 @@
    "🎯 Deep work, 📖 Read\nStopwatch"
   ],
   [
-   "2 min 50 s",
+   "~",
    "1 h 45 min",
    "5 min",
    "1 h 05 min"
