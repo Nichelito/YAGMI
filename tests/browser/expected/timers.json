@@ -1,0 +1,518 @@
+{
+ "start from a habit, one clock at a time": [
+  [
+   "The stopwatch runs for “Deep work”"
+  ],
+  "0:00",
+  [
+   "The stopwatch is running: Deep work, 1:05:01. Stop it first.",
+   "OK"
+  ],
+  [
+   "Logs"
+  ]
+ ],
+ "finish asks, with everything filled in that is known": [
+  [
+   "Reset",
+   "Lap",
+   "Reset",
+   "Finish"
+  ],
+  [
+   "🎯 Deep work\nToday 0 → 65 min",
+   "📖 Read\nToday 0 pages"
+  ],
+  [
+   "65",
+   "",
+   "65"
+  ]
+ ],
+ "save adds to both habits and leaves one log": [
+  [
+   "Today 0 → 65 min",
+   "Today 0 → 12 pages"
+  ],
+  65,
+  12,
+  [
+   [
+    "Deep work",
+    65,
+    65
+   ],
+   [
+    "Read",
+    12,
+    65
+   ]
+  ],
+  600,
+  null,
+  [
+   "Saved to your logs"
+  ]
+ ],
+ "without a link it can’t be saved, and reset asks": [
+  [
+   true,
+   [
+    "Link it to what you did, to keep this time."
+   ],
+   [
+    "Reset the stopwatch?"
+   ],
+   1
+  ],
+  null,
+  1
+ ],
+ "a stopwatch can ring every so often": [
+  true,
+  true
+ ],
+ "type a time and start it": [
+  "0 hours, 80 minutes, 0 seconds",
+  "0 hours, 8 minutes, 0 seconds",
+  true,
+  [
+   "1m00s"
+  ],
+  [
+   "2m00s"
+  ]
+ ],
+ "it rings again and again until something is pressed": [
+  [
+   "⏰ Time is up: 2 min"
+  ],
+  [
+   "Stop",
+   "+1:00",
+   "Link it"
+  ],
+  true,
+  "H2",
+  true,
+  true,
+  [
+   "1m00s"
+  ]
+ ],
+ "the question can wait, and stop logs nothing": [
+  [
+   [
+    "Discard",
+    "Later",
+    "+1:00",
+    "Save"
+   ],
+   [
+    "⏱️\nDone"
+   ]
+  ],
+  null,
+  1
+ ],
+ "closing the app and coming back": [
+  [
+   [
+    "🎯"
+   ],
+   [
+    "There’s a timer running",
+    "🎯 Deep work, 4:00 left."
+   ],
+   [
+    "Stay here",
+    "Go to Timer"
+   ],
+   [
+    "A timer finished while you were away"
+   ],
+   [
+    "Today 65 → 70 min"
+   ]
+  ],
+  65,
+  70
+ ],
+ "link to something that doesn’t exist yet, and undo a discard": [
+  [
+   "Sing in the rain",
+   [
+    "Sing in the rain\nTick it as done"
+   ],
+   [
+    "Discarded 3 s"
+   ],
+   [
+    "3 s done"
+   ]
+  ],
+  null
+ ],
+ "the routines that come with the app": [
+  [
+   "🍅\nPomodoro round\n30 min",
+   "🏅\nFull Pomodoro\n2 h 10 min",
+   "🏋️\nTabata\n24 min",
+   "🫁\nBox breathing\n2 min 18 s"
+  ],
+  1
+ ],
+ "a skipped round is no round, and its rest isn’t counted": [
+  [
+   [
+    "🍅\nFocus\n25 min",
+    "☕\nBreak\n5 min"
+   ],
+   [
+    "Focus"
+   ],
+   [
+    "Delete",
+    "Skip"
+   ],
+   [
+    "Break"
+   ],
+   [
+    "🍅 Pomodoro round: 15 min done",
+    "Link it to something, or save only the rounds."
+   ],
+   "0",
+   true
+  ],
+  null
+ ],
+ "a full Pomodoro waits after every break, and its rounds can be corrected": [
+  [
+   [
+    "🏅 Full Pomodoro · Round 1 of 4"
+   ],
+   "Break",
+   [
+    "Break is over"
+   ],
+   true,
+   [
+    "Continue: 🍅 Focus"
+   ],
+   [
+    "🏅 Full Pomodoro · Round 2 of 4"
+   ],
+   "Break",
+   [
+    "Break is over"
+   ],
+   true,
+   [
+    "Continue: 🍅 Focus"
+   ],
+   [
+    "🏅 Full Pomodoro · Round 3 of 4"
+   ],
+   "Break",
+   [
+    "Break is over"
+   ],
+   true,
+   [
+    "Continue: 🍅 Focus"
+   ],
+   [
+    "🏅 Full Pomodoro: 1 h 45 min done"
+   ]
+  ],
+  [
+   3
+  ],
+  [
+   6300
+  ]
+ ],
+ "the dashboard counts the rounds": [
+  "3 rounds today",
+  "3 finished rounds in the last 30 days."
+ ],
+ "make a routine with a step without a time and a box": [
+  [
+   [
+    "Give it a title."
+   ]
+  ],
+  [
+   [
+    "step",
+    "Shower",
+    null,
+    null,
+    null,
+    0
+   ],
+   [
+    "repeat",
+    null,
+    null,
+    3,
+    2,
+    0
+   ],
+   [
+    "step",
+    "Read",
+    60,
+    null,
+    null,
+    1
+   ]
+  ]
+ ],
+ "a step gives its own time to its own link": [
+  [
+   [
+    "1 min 19 s, plus the steps without a time · 7 steps"
+   ],
+   [
+    "1m30s"
+   ],
+   [
+    "Continue: Stretch"
+   ],
+   [
+    "Stretch"
+   ],
+   [
+    "🛋️\nRest\n2 s",
+    "·\nStretch\n5 s",
+    "🛋️\nRest\n2 s",
+    "·\nStretch\n5 s"
+   ],
+   [
+    "Read"
+   ],
+   [
+    "🔁 Morning: 2 min 50 s done"
+   ],
+   [
+    "🎯 Deep work\nToday 70 → 71 min"
+   ]
+  ],
+  70,
+  71
+ ],
+ "a step goes into a box and out of it": [
+  [
+   "Stretch",
+   "Read"
+  ],
+  [
+   "Shower",
+   "Read",
+   "Stretch"
+  ]
+ ],
+ "a group takes a routine, and gives it back": [
+  [
+   [
+    "Morning"
+   ]
+  ],
+  [],
+  [
+   "Pomodoro round",
+   "Full Pomodoro",
+   "Tabata",
+   "Box breathing",
+   "Morning"
+  ]
+ ],
+ "hide a Pomodoro, delete Tabata": [
+  [
+   true,
+   [
+    "Full Pomodoro",
+    "Tabata",
+    "Box breathing",
+    "Morning"
+   ]
+  ],
+  [
+   "Pomodoro round",
+   "Full Pomodoro",
+   "Box breathing",
+   "Morning"
+  ]
+ ],
+ "a sound of one’s own is cut and made small": [
+  20,
+  "My song",
+  1,
+  "My song",
+  "data:audio/ogg;",
+  true,
+  [
+   30,
+   1,
+   true
+  ]
+ ],
+ "and can be deleted, also while it is used": [
+  [
+   "🔔 My song"
+  ],
+  [
+   "My song"
+  ],
+  0,
+  [
+   "🔔 Singing bowl"
+  ]
+ ],
+ "the logs": [
+  [
+   "🎯 Deep work\n🔁 Morning",
+   "🏅 Full Pomodoro\n🍅 3",
+   "🎯 Deep work\nTimer",
+   "🎯 Deep work, 📖 Read\nStopwatch"
+  ],
+  [
+   "2 min 50 s",
+   "1 h 45 min",
+   "5 min",
+   "1 h 05 min"
+  ],
+  [
+   "2 h 58 min in 4 logs"
+  ]
+ ],
+ "a log by hand, without and then with the habit": [
+  [
+   [
+    "🎯 Deep work, today: 71 → 91 min"
+   ],
+   [
+    "Save, and add 20 min",
+    "Save the log only",
+    "Cancel"
+   ],
+   [
+    "Save, and add 15 min",
+    "Save the log only",
+    "Cancel"
+   ]
+  ],
+  0,
+  15
+ ],
+ "deleting it takes off what it added": [
+  [
+   [
+    "🎯 Deep work, today: 86 → 71 min"
+   ],
+   [
+    "Delete, and take 15 min off",
+    "Delete the log only",
+    "Cancel"
+   ]
+  ],
+  -15,
+  0
+ ],
+ "group and search": [
+  "🎯 Deep work 1 h 11 min",
+  "📖 Read 1 h 05 min",
+  "Nothing 1 h 45 min",
+  "1 h 05 min"
+ ],
+ "the time shows on the habit": [
+  [
+   "1 h 11 min in total, on 1 day"
+  ],
+  1
+ ],
+ "a pending task rests": [
+  [
+   "1 of 8 done"
+  ],
+  [
+   "1 of 7 done"
+  ],
+  [
+   [
+    "15:00, waiting for the insurance"
+   ]
+  ],
+  "the insurance"
+ ],
+ "it can’t be the frog": [
+  [
+   "⏳ This task is pending",
+   "Cancel",
+   "Make it active and choose it"
+  ],
+  null,
+  true,
+  [
+   "“Dentist” was the frog. It is pending now, so today needs another one."
+  ],
+  null
+ ],
+ "it opens when what it waits for is done, and waits again when that was a mistake": [
+  [
+   "10:00, waiting for Renew passport"
+  ],
+  [
+   "“Client call” is no longer pending. What it waited for is done."
+  ],
+  null,
+  [
+   "10:00, waiting for Renew passport"
+  ]
+ ],
+ "a view for it, and back to active in the form": [
+  [
+   "Dentistpending"
+  ],
+  null,
+  0
+ ],
+ "holiday mode keeps momentum for five days": [
+  [
+   "🌴 Switch on holiday mode?",
+   "Tasks go on as usual, overdue ones too.",
+   "It lasts until you press the palm tree again."
+  ],
+  0,
+  [
+   "🌴 Holiday mode is on. Your habits rest, and whatever you do anyway counts."
+  ],
+  1,
+  true,
+  [
+   [
+    "2026-12-31",
+    null
+   ]
+  ],
+  true,
+  2,
+  [
+   "Overdue, Dec 31 2026",
+   "Overdue, Dec 31 2026"
+  ],
+  [
+   "Back from your holiday?"
+  ],
+  [
+   [
+    "2026-12-31",
+    "2027-01-05"
+   ]
+  ],
+  1
+ ],
+ "no errors": []
+}

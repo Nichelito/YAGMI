@@ -4,20 +4,22 @@
 //   settings.json    theme, menu, saved views
 //   data/*.json      one file for each kind of thing, one line for each entry
 //   pictures/        the pictures, as ordinary picture files
+//   sounds/          one's own ringtones, as ordinary sound files
 //   notes/*.md       every note, to read, copy or take elsewhere. Written by the app, never read by it
 //   journal/*.md     every journal entry, in the same way
-//   copies/          a dated copy of all of the above, except for the pictures
+//   copies/          a dated copy of all of the above, except for the pictures and sounds
 //
 // It knows nothing about the screens or about Electron, so that it can be tested on its own.
 const fs = require('node:fs/promises')
 const path = require('node:path')
 const crypto = require('node:crypto')
 
-const TABLES = ['areas', 'visions', 'images', 'profile', 'habits', 'checkins', 'tasks', 'goals', 'goalLogs', 'notes', 'templates', 'entries']
-const VERSION = 7
-const OWN = ['yagmi.json', 'settings.json', 'data', 'pictures', 'copies', 'notes', 'journal']
+const TABLES = ['areas', 'visions', 'images', 'profile', 'habits', 'checkins', 'tasks', 'goals', 'goalLogs', 'notes', 'templates', 'entries', 'holidays', 'clock', 'routines', 'groups', 'timeLogs', 'sounds']
+const VERSION = 8
+const OWN = ['yagmi.json', 'settings.json', 'data', 'pictures', 'copies', 'notes', 'journal', 'sounds']
 const DAYS = 14
-const TABLES_5 = TABLES.filter(t => t !== 'templates' && t !== 'entries')
+/** What came with a later version, so that an older vault isn't taken for a damaged one. */
+const SINCE = { templates: 6, entries: 6, holidays: 8, clock: 8, routines: 8, groups: 8, timeLogs: 8, sounds: 8 }
 
 /** An error with a short code, for the screens to explain. */
 const trouble = (code, file = '') => Object.assign(new Error(`vault:${code}:${file}`), { vault: code, file })
@@ -42,6 +44,7 @@ function rowsIn(text, file) {
 function upgrade(version, d) {
   if (version < 6) d = { ...d, notes: d.notes.map(n => ({ archived: null, trashed: null, ...n })), templates: d.templates ?? [], entries: d.entries ?? [] }
   if (version < 7) d = { ...d, entries: d.entries.map(e => ({ archived: false, trashed: null, ...e })), templates: d.templates.map(t => (t.id === 'day-score' && t.icon === '⭐' ? { ...t, icon: '📆' } : t)) }
+  if (version < 8) d = { ...d, tasks: d.tasks.map(t => ({ pending: null, waited: [], ...t })), ...Object.fromEntries(['holidays', 'clock', 'routines', 'groups', 'timeLogs', 'sounds'].map(k => [k, d[k] ?? []])) }
   return d
 }
 /** Two versions of the same table become one. The latest edit of each entry wins. */
@@ -53,8 +56,12 @@ function merge(ours, theirs) {
 const two = n => String(n).padStart(2, '0')
 const dayOf = d => `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`
 
-const TYPES = { jpeg: 'jpg', png: 'png', gif: 'gif', webp: 'webp' }
-const typeOf = file => Object.keys(TYPES).find(t => TYPES[t] === path.extname(file).slice(1))
+/** What is kept in files of its own, next to its table: the folder, and how each kind of file ends. */
+const KEPT = {
+  images: { folder: 'pictures', kind: 'image', types: { jpeg: 'jpg', png: 'png', gif: 'gif', webp: 'webp' } },
+  sounds: { folder: 'sounds', kind: 'audio', types: { ogg: 'ogg', wav: 'wav' } },
+}
+const typeOf = (k, file) => Object.keys(k.types).find(t => k.types[t] === path.extname(file).slice(1))
 
 class Vault {
   /** `now` tells the time, so that tests can choose it. */
@@ -83,7 +90,7 @@ class Vault {
     const kind = await Vault.kind(dir)
     if (kind === 'vault' || kind === 'taken') throw trouble(kind)
     const v = new Vault(dir, now)
-    for (const folder of ['data', 'pictures', 'copies']) await fs.mkdir(v.at(folder), { recursive: true })
+    for (const folder of ['data', 'pictures', 'sounds', 'copies']) await fs.mkdir(v.at(folder), { recursive: true })
     for (const t of TABLES) await v.fill(t, tables[t] ?? [])
     if (settings) await put(v.at('settings.json'), settings)
     // Last, because only this makes it a vault.
@@ -91,8 +98,8 @@ class Vault {
     return v
   }
   async fill(table, rows) {
-    if (table === 'images') {
-      for (const r of rows) if (!r.deleted && r.data) await this.picture(r.id, r.data)
+    if (KEPT[table]) {
+      for (const r of rows) if (!r.deleted && r.data) await this.keep(r.id, r.data)
       rows = rows.map(({ data: _, ...r }) => r)
     }
     await put(this.file(table), lines(rows))
@@ -122,7 +129,7 @@ class Vault {
   async convert(about) {
     const had = (await fs.readdir(this.at('data'))).filter(f => TABLES.includes(path.parse(f).name) && f.endsWith('.json')).map(f => path.parse(f).name), old = {}
     for (const t of had) old[t] = rowsIn(await fs.readFile(this.file(t), 'utf8'), `data/${t}.json`)
-    for (const t of about.version < 6 ? TABLES_5 : TABLES) if (!old[t]) throw trouble('damaged', `data/${t}.json`)
+    for (const t of TABLES) if (!old[t] && !(SINCE[t] > about.version)) throw trouble('damaged', `data/${t}.json`)
     const [day, time] = this.stamp().split(' ')
     await put(this.at('copies', `${day} before version ${VERSION} ${time}.json`), JSON.stringify({ app: 'yagmi', version: about.version, exportedAt: this.now().toISOString(), ...old }))
     // What was already converted when it was interrupted stays.
@@ -135,15 +142,15 @@ class Vault {
     if (!text) throw trouble('damaged', `data/${table}.json`)
     const rows = rowsIn(text, `data/${table}.json`)
     this.seen[table] = sign
-    return table === 'images' ? this.withPictures(rows) : rows
+    return KEPT[table] ? this.withFiles(table, rows) : rows
   }
-  async withPictures(rows) {
-    const files = new Map((await fs.readdir(this.at('pictures')).catch(missing) ?? []).filter(typeOf).map(f => [path.parse(f).name, f]))
+  async withFiles(table, rows) {
+    const k = KEPT[table], files = new Map((await fs.readdir(this.at(k.folder)).catch(missing) ?? []).filter(f => typeOf(k, f)).map(f => [path.parse(f).name, f]))
     return Promise.all(rows.map(async r => {
       const file = files.get(r.id)
       if (r.deleted) return { ...r, data: '' }
-      // Without its file, a picture can't be shown. The entry stays, in case the file comes back.
-      return { ...r, data: file ? `data:image/${typeOf(file)};base64,${await fs.readFile(this.at('pictures', file), 'base64')}` : null }
+      // Without its file, a picture can't be shown, and a sound can't be played. The entry stays, in case the file comes back.
+      return { ...r, data: file ? `data:${k.kind}/${typeOf(k, file)};base64,${await fs.readFile(this.at(k.folder, file), 'base64')}` : null }
     }))
   }
 
@@ -167,7 +174,7 @@ class Vault {
       }
       await put(this.file(table), text)
       this.seen[table] = await this.sign(table)
-      return table === 'images' ? this.withPictures(news) : news
+      return KEPT[table] ? this.withFiles(table, news) : news
     })
   }
   /** What something else changed in the meantime, by table. */
@@ -178,12 +185,14 @@ class Vault {
       return found
     })
   }
-  async picture(id, data) {
-    const m = /^data:image\/(jpeg|png|gif|webp);base64,([A-Za-z0-9+/=]*)$/.exec(data)
-    if (!m || !/^[\w-]+$/.test(id)) throw trouble('not a picture')
-    await put(this.at('pictures', `${id}.${TYPES[m[1]]}`), Buffer.from(m[2], 'base64'))
+  /** Writes a picture or a sound to a file of its own. */
+  async keep(id, data) {
+    const m = /^data:(image|audio)\/(\w+);base64,([A-Za-z0-9+/=]*)$/.exec(data), k = m && Object.values(KEPT).find(x => x.kind === m[1])
+    if (!k || !Object.hasOwn(k.types, m[2]) || !/^[\w-]+$/.test(id)) throw trouble('not a picture')
+    await fs.mkdir(this.at(k.folder), { recursive: true })
+    await put(this.at(k.folder, `${id}.${k.types[m[2]]}`), Buffer.from(m[3], 'base64'))
   }
-  savePicture(id, data) { return this.next(() => this.picture(id, data)) }
+  savePicture(id, data) { return this.next(() => this.keep(id, data)) }
   saveSettings(text) { return this.next(async () => { await fs.access(this.at('yagmi.json')); await put(this.at('settings.json'), text) }) }
 
   /**

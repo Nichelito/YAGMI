@@ -1,5 +1,5 @@
 // YAGMI as an app of its own on Linux. The screens are the same as in the browser. What they save goes to a vault.
-const { app, BrowserWindow, dialog, ipcMain, Menu, net, protocol, session, shell } = require('electron')
+const { app, BrowserWindow, dialog, ipcMain, Menu, net, Notification, protocol, session, shell } = require('electron')
 const { spawn } = require('node:child_process')
 const crypto = require('node:crypto')
 const fs = require('node:fs')
@@ -32,7 +32,7 @@ const use = dir => remember({ last: dir, recent: [dir, ...known.recent.filter(d 
 
 // ---- The vault ----
 
-let window = null, vault = null, content = null, update = null, restart = false
+let window = null, vault = null, content = null, update = null, restart = false, ticking = false
 const nameOf = dir => ({ dir, name: path.basename(dir) || dir })
 /** Asked by every page as it starts. */
 async function start() {
@@ -72,6 +72,9 @@ const answer = {
   'show folder': () => shell.openPath(current().dir),
   'look for update': lookForUpdate,
   'install': install,
+  // A clock that runs goes on without the window, but it can't ring.
+  'clock': runs => { ticking = !!runs },
+  'tell': text => { if (!window?.isFocused() && Notification.isSupported()) { const n = new Notification({ title: 'YAGMI', body: String(text).slice(0, 200), silent: true }); n.on('click', () => { window?.show(); window?.focus() }); n.show() } },
   'download': () => { if (update) return shell.openExternal(update.url) },
 }
 const TABLE = new Set(require('./vault.cjs').TABLES)
@@ -138,7 +141,7 @@ async function install() {
 // ---- The window ----
 
 const MIME = { html: 'text/html', js: 'text/javascript', css: 'text/css', json: 'application/json', svg: 'image/svg+xml', png: 'image/png', woff2: 'font/woff2' }
-const RULES = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https:; worker-src 'self' blob:; base-uri 'none'; form-action 'self'"
+const RULES = "default-src 'none'; script-src 'self'; media-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https:; worker-src 'self' blob:; base-uri 'none'; form-action 'self'"
 async function page(request) {
   const file = path.join(PAGES, path.normalize(decodeURIComponent(new URL(request.url).pathname)).replace(/\/$/, '/index.html'))
   if (!file.startsWith(PAGES + path.sep)) return new Response('', { status: 403 })
@@ -151,7 +154,7 @@ function open() {
   memoryOnly.setPermissionRequestHandler((_, __, done) => done(false))
   window = new BrowserWindow({
     width: 1280, height: 860, ...known.bounds, minWidth: 360, minHeight: 480, title: 'YAGMI', icon: path.join(PAGES, 'icon-512.png'), backgroundColor: '#15173a', autoHideMenuBar: true,
-    webPreferences: { preload: path.join(__dirname, 'preload.cjs'), session: memoryOnly, contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false },
+    webPreferences: { preload: path.join(__dirname, 'preload.cjs'), session: memoryOnly, contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false, backgroundThrottling: false, autoplayPolicy: 'no-user-gesture-required' },
   })
   if (known.maximized) window.maximize()
   const { webContents: web } = window
@@ -180,12 +183,14 @@ function open() {
     if (saved || web.isCrashed()) return remember({ bounds: window.getNormalBounds(), maximized: window.isMaximized() })
     e.preventDefault()
     if (asked) return
+    if (ticking && !restart && !sure('A clock is running', 'Its time goes on while YAGMI is closed, but it can’t ring.', 'Stay', 'Close')) return
     asked = true
     patience = setTimeout(() => finish(false), 8000)
     web.send('closing')
   })
   window.on('closed', () => { window = null; if (restart) app.relaunch({ execPath: SELF, args: process.argv.slice(1) }) })
   web.on('render-process-gone', (_, { reason }) => { if (reason !== 'clean-exit') web.reload() })
+  web.on('did-start-loading', () => { ticking = false })
   void window.loadURL(HOME)
 }
 const view = (label, accelerator, click) => ({ label, accelerator, click })

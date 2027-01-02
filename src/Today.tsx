@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { DndContext, DragOverlay, pointerWithin, useDraggable, useDroppable, type CollisionDetection, type DragEndEvent } from '@dnd-kit/core'
 import { addTask, freshEntry, saveEntry } from './db'
-import { addDays, entryFor, grouped, isComplete, longDate, nameDay, ruleOn, SCORE, scoreEmojis, scoreOf, sorted, standing, tasksOn, type Entry, type Task } from './logic'
+import { addDays, entryFor, grouped, isComplete, isHoliday, longDate, nameDay, ruleOn, SCORE, scoreEmojis, scoreOf, sorted, standing, tasksOn, type Entry, type Task } from './logic'
 import { useApp } from './app-context'
 import { DayBars, MomentumCard, Stretch } from './Bars'
 import { FrogAsk, FrogButton } from './Frog'
@@ -85,6 +85,7 @@ export function Today() {
         <h1>{headline}</h1>
         <DayScore key={day} day={day} />
         <DayBars day={day} />
+        {isHoliday(day) && <p className="on-holiday">🌴 {day === today ? 'Holiday mode is on. Your habits rest, and whatever you do anyway counts.' : day > today ? 'Still on holiday, unless you come back before.' : 'You were on holiday.'}</p>}
         <div className="day-below"><MomentumCard /><Stretch day={day} onPick={setDay} /></div>
       </section>
       <div className="columns">

@@ -213,6 +213,7 @@
    "Overdue or high priority\n✎\n✕",
    "Not linked to a goal\n✎\n✕",
    "By goal\n✎\n✕",
+   "Pending\n✎\n✕",
    "Important\n✎\n✕"
   ],
   5,
@@ -413,7 +414,7 @@
    "today",
    "Activity: projects,tasks,calendar",
    "Structure: vision,goals,dashboard,habits",
-   "Tools: notes,journal"
+   "Tools: notes,journal,timers"
   ],
   [
    "today",
@@ -421,7 +422,7 @@
    "tasks",
    "calendar",
    "Structure: goals,vision,dashboard,habits",
-   "Tools: journal",
+   "Tools: journal,timers",
    "Mind: notes"
   ],
   [
@@ -435,7 +436,7 @@
   ]
  ],
  "backup to a phone": [
-  7,
+  8,
   "Backup loaded: 288 entries added or updated",
   true,
   [

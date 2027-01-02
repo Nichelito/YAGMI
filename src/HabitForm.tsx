@@ -15,7 +15,7 @@ export function HabitForm({ habit, preset = {} }: { habit: Habit | null; preset?
   const { data, today, own, notify, back: close } = useApp(), example = useExample('habits'), order = Math.max(-1, ...data.habits.map(h => h.order)) + 1
   const rule = habit && ruleNow(habit), e = rule?.every, m = rule?.measure
   const [f, set] = useState({
-    name: habit?.name ?? '', icon: habit?.icon ?? '', color: habit?.color ?? '', areaId: habit?.areaId ?? null, visionId: habit?.visionId ?? preset.visionId ?? null, goalId: habit?.goalId ?? preset.goalId ?? null, override: habit?.override ?? false,
+    name: habit?.name ?? preset.name ?? '', icon: habit?.icon ?? '', color: habit?.color ?? '', areaId: habit?.areaId ?? null, visionId: habit?.visionId ?? preset.visionId ?? null, goalId: habit?.goalId ?? preset.goalId ?? null, override: habit?.override ?? false,
     moment: habit?.moment ?? ('any' as Habit['moment']), must: rule?.must ?? true, kind: e?.kind ?? ('day' as Every['kind']),
     dayDays: e?.kind === 'day' ? e.days : ALL, weekDays: e?.kind === 'week' ? e.days : [weekday(today)], monthBy: e?.kind === 'month' && e.dates ? 'dates' : 'days',
     monthDays: e?.kind === 'month' && e.days ? e.days : ALL, dates: e?.kind === 'month' && e.dates ? e.dates : [1],
@@ -48,7 +48,7 @@ export function HabitForm({ habit, preset = {} }: { habit: Habit | null; preset?
       name: f.name.trim(), icon: f.icon, color: f.color, areaId: f.areaId, visionId: f.visionId, goalId: f.goalId, override: f.override, moment: f.moment, must: f.must, every, feeding,
       measure: f.measured ? { unit, target: t!, levels: f.leveled ? { min: lo!, bonus: hi! } : null, per: f.per } : null,
     }
-    saving(async () => attachNote({ table: 'habits', id: await saveHabit(habit, fields, today, order) }, f.note))
+    saving(async () => { const link = { table: 'habits' as const, id: await saveHabit(habit, fields, today, order) }; await attachNote(link, f.note); preset.then?.(link) })
   }
   const remove = () => {
     void deleteHabit(habit!, today)

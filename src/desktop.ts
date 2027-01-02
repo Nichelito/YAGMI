@@ -37,6 +37,10 @@ interface Desktop {
   onProgress(tell: (p: { step: 'download' | 'check' | 'install' | 'restart'; share: number }) => void): void
   download(): Promise<void>
   onUpdate(tell: (u: Update) => void): void
+  /** Says whether a clock is running, so that closing the window asks first. */
+  clock(runs: boolean): Promise<void>
+  /** A message outside of the window, for when it isn't looked at. */
+  tell(text: string): Promise<void>
   onClose(save: () => Promise<boolean>): void
 }
 /** The computer, when this is the Linux app. In the browser there is none, and what needs it is left out of the build. */

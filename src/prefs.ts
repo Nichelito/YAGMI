@@ -1,17 +1,17 @@
 import { useSyncExternalStore } from 'react'
 import { desk } from './desktop'
-import { EVENING, NOTE_KINDS, PLAIN, readQuery, READY, setCalendar, type ListKind, type NoteKind, type Query, type SavedView, type TaskSort } from './logic'
+import { END_SOUND, EVENING, NOTE_KINDS, PENDING_VIEW, PLAIN, readQuery, READY, setCalendar, type ListKind, type NoteKind, type Query, type SavedView, type TaskSort } from './logic'
 
 // How the app looks and behaves on this device. Kept outside the database so that it is known before the first paint.
 export type BarMode = 'all' | 'habits' | 'split'
 export type CalendarView = 'day' | 'week' | 'month' | 'quarter'
-export const PAGES = ['today', 'dashboard', 'projects', 'tasks', 'calendar', 'vision', 'goals', 'habits', 'notes', 'journal', 'settings'] as const
+export const PAGES = ['today', 'dashboard', 'projects', 'tasks', 'calendar', 'vision', 'goals', 'habits', 'notes', 'journal', 'timers', 'settings'] as const
 export type Page = (typeof PAGES)[number]
 export interface MenuGroup { id: string; name: string; pages: Page[] }
 /** Pages and groups of pages, in order. Settings has its own button, so it isn't part of this. */
 export interface Menu { items: (Page | MenuGroup)[]; names: Partial<Record<Page, string>>; hidden: Page[] }
 export const MENU: Menu = {
-  items: ['today', 'dashboard', { id: 'activity', name: 'Activity', pages: ['projects', 'tasks', 'calendar'] }, { id: 'structure', name: 'Structure', pages: ['vision', 'goals', 'habits'] }, { id: 'tools', name: 'Tools', pages: ['notes', 'journal'] }],
+  items: ['today', 'dashboard', { id: 'activity', name: 'Activity', pages: ['projects', 'tasks', 'calendar'] }, { id: 'structure', name: 'Structure', pages: ['vision', 'goals', 'habits'] }, { id: 'tools', name: 'Tools', pages: ['notes', 'journal', 'timers'] }],
   names: {}, hidden: [],
 }
 export const COLUMNS = ['due', 'priority', 'area', 'vision', 'goal', 'project'] as const
@@ -19,6 +19,8 @@ export type Column = (typeof COLUMNS)[number]
 /** `query` is what a list shows now, `view` the saved view it started from, and `all` how the plain list is sorted and grouped. */
 export interface ListPrefs { view: string | null; query: Query; all: Query; views: SavedView[] }
 
+export const TIMER_TABS = ['stopwatch', 'timer', 'routine', 'logs'] as const
+export type TimerTab = (typeof TIMER_TABS)[number]
 export type Sound = 'none' | 'minimal' | 'full'
 export interface Prefs {
   theme: 'dark' | 'light'
@@ -47,16 +49,23 @@ export interface Prefs {
   evening: string[]
   /** Is the list next to an open note? */
   noteList: boolean
+  /** Which part of Timers was open last. */
+  timerTab: TimerTab
+  /** What a timer ends with, and a routine unless it has its own. */
+  endSound: string
+  /** A stopwatch rings after every so many seconds. 0 is never. */
+  ringEvery: number
+  everySound: string
 }
 const DEFAULTS: Prefs = {
   theme: 'dark', weekStart: 1, hours: 24, from: 0, to: 1440, bar: 'all', sound: 'full', motion: true, sort: 'due', view: 'week', split: 'side',
-  palette: [], menu: MENU, welcomed: false, lists: {} as Prefs['lists'], columns: ['due', 'priority', 'area', 'project'], notes: ['own'], types: [], evening: EVENING, noteList: true,
+  palette: [], menu: MENU, welcomed: false, lists: {} as Prefs['lists'], columns: ['due', 'priority', 'area', 'project'], notes: ['own'], types: [], evening: EVENING, noteList: true, timerTab: 'stopwatch', endSound: END_SOUND, ringEvery: 0, everySound: 'small',
 }
 
 const KEY = 'yagmi-prefs'
 type Loose = Record<string, unknown>
 const loose = (v: unknown): Loose => (typeof v === 'object' && v ? (v as Loose) : {})
-const TOOLS: Page[] = ['notes', 'journal']
+const TOOLS: Page[] = ['notes', 'journal', 'timers']
 /** Reads a menu. Every page ends up in it exactly once, new ones too. */
 export function readMenu(raw: unknown): Menu {
   const m = loose(raw), names = loose(m.names), hidden = Array.isArray(m.hidden) ? (m.hidden as unknown[]) : [], seen = new Set<unknown>(['settings'])
@@ -76,10 +85,12 @@ function readLists(r: Loose): Prefs['lists'] {
   const one = (kind: ListKind): ListPrefs => {
     const l = loose(lists[kind])
     const all = l.all ? { ...readQuery(kind, l.all), where: [] } : PLAIN[kind]
-    const views = Array.isArray(l.views) ? l.views.filter(v => loose(v).id).map(v => ({ ...readQuery(kind, v), id: String(v.id), name: String(v.name ?? '') || 'View' })) : READY[kind]
+    const views: SavedView[] = Array.isArray(l.views) ? l.views.filter(v => loose(v).id).map(v => ({ ...readQuery(kind, v), id: String(v.id), name: String(v.name ?? '') || 'View' })) : READY[kind]
+    // Views from before anything could be pending get the one that shows it.
+    if (Array.isArray(l.views) && !('timerTab' in r) && (kind === 'tasks' || kind === 'projects') && !views.some(v => v.id === PENDING_VIEW.id)) views.push(PENDING_VIEW)
     return { all, views, query: l.query ? readQuery(kind, l.query) : all, view: views.some(v => v.id === l.view) ? String(l.view) : null }
   }
-  return { tasks: one('tasks'), projects: one('projects'), goals: one('goals'), habits: one('habits'), journal: one('journal') }
+  return { tasks: one('tasks'), projects: one('projects'), goals: one('goals'), habits: one('habits'), journal: one('journal'), logs: one('logs') }
 }
 /** Keeps only what has the right shape, so that an old or edited copy can't break the app. */
 export function clean(raw: unknown): Prefs {
@@ -95,6 +106,8 @@ export function clean(raw: unknown): Prefs {
   p.types = [...new Set(p.types.filter(t => typeof t === 'string'))]
   p.evening = EVENING.filter(t => p.evening.includes(t))
   p.palette = p.palette.filter(c => /^#[0-9a-f]{6}$/i.test(c))
+  if (!TIMER_TABS.includes(p.timerTab)) p.timerTab = 'stopwatch'
+  if (!(p.ringEvery >= 0)) p.ringEvery = 0
   if (p.theme !== 'light') p.theme = 'dark'
   if (r.sound === false) p.sound = 'none'
   if (!['none', 'minimal', 'full'].includes(p.sound)) p.sound = 'full'

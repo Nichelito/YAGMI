@@ -10,17 +10,19 @@ const WAIT = 150, AGAIN = 5000, CALM = 3000
 const dirty = new Set<TableName | 'settings'>(), stored = new Set<string>()
 let working: Promise<void> | null = null, timer: ReturnType<typeof setTimeout> | undefined, tell: (problem: string | null) => void = () => {}, failing = false
 
+/** These have a file of their own for each entry. */
+const KEPT = ['images', 'sounds'] as const, kept = (t: TableName) => (KEPT as readonly TableName[]).includes(t)
 export async function loadVault() {
   const tables = await desk!.load()
   await db.transaction('rw', TABLES.map(t => db.table(t)), async () => {
     for (const t of TABLES) { await db.table(t).clear(); await db.table(t).bulkPut(tables[t]) }
   })
-  for (const i of tables.images as Image[]) if (i.data) stored.add(i.id)
+  for (const t of KEPT) for (const i of tables[t] as Image[]) if (i.data) stored.add(i.id)
 }
 async function writeTable(t: TableName) {
   const vault = desk!.vault!.dir
   let rows: Synced[] = await db.table(t).toArray()
-  if (t === 'images') {
+  if (kept(t)) {
     for (const i of rows as Image[]) if (!i.deleted && i.data && !stored.has(i.id)) { await desk!.savePicture(vault, i.id, i.data); stored.add(i.id) }
     rows = (rows as Image[]).map(({ data: _, ...r }) => r)
   }
@@ -29,12 +31,12 @@ async function writeTable(t: TableName) {
 /** Takes over what another computer changed in the same vault. */
 async function take(t: TableName, theirs: Synced[]) {
   const news = theirs.length ? newer<Synced>(await db.table(t).toArray(), theirs) : []
-  if (t === 'images') for (const i of news as Image[]) if (i.data) stored.add(i.id)
+  if (kept(t)) for (const i of news as Image[]) if (i.data) stored.add(i.id)
   if (news.length) await db.table(t).bulkPut(news)
 }
 async function work() {
-  // Pictures first, so that nothing ever points to one that isn't there yet.
-  for (let t; (t = dirty.has('images') ? 'images' as const : [...dirty][0]); ) {
+  // Pictures and sounds first, so that nothing ever points to one that isn't there yet.
+  for (let t; (t = KEPT.find(k => dirty.has(k)) ?? [...dirty][0]); ) {
     dirty.delete(t)
     try { await (t === 'settings' ? desk!.saveSettings(desk!.vault!.dir, JSON.stringify(getPrefs(), null, 1)) : writeTable(t)) } catch (e) { dirty.add(t); throw e }
   }

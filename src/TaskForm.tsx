@@ -6,6 +6,7 @@ import { EmojiPicker } from './EmojiPicker'
 import { LookFields } from './LookFields'
 import { useExample } from './examples'
 import { ItemNotes, NoteField } from './NotePop'
+import { NOTHING, PendingFields, type Waits } from './Pending'
 import { Choice, DayPicker, LineField, linkId, linkOptions, Modal, Pick, readLink, useSave } from './ui'
 
 const LENGTHS = [[15, '15 min'], [30, '30 min'], [45, '45 min'], [60, '1 hour'], [90, '1.5 hours'], [120, '2 hours'], [180, '3 hours'], [240, '4 hours']] as const
@@ -30,27 +31,29 @@ function Steps({ value, onChange, list }: { value: Step[]; onChange: (s: Step[])
 
 /** Creates or changes a task or a project. */
 export function TaskForm({ task: t, project = false, preset = {} }: { task: Task | null; project?: boolean; preset?: Preset }) {
-  const { data, today, back, changeTask, removeTask } = useApp(), isProject = t?.isProject ?? project
+  const { data, today, back, changeTask, removeTask, pend } = useApp(), isProject = t?.isProject ?? project
   const late = !!t && !isProject && placed(t, today).late, had = t && !late ? t.start : null, old = data.tasks.filter(x => t && x.projectId === t.id)
   const [f, set] = useState({
-    title: t?.title ?? '', icon: t?.icon ?? '', color: t?.color ?? '', areaId: t?.areaId ?? null, override: t?.override ?? false, projectId: t?.projectId ?? preset.projectId ?? null, visionId: t?.visionId ?? preset.visionId ?? null, goalId: t?.goalId ?? preset.goalId ?? null,
+    title: t?.title ?? preset.name ?? '', icon: t?.icon ?? '', color: t?.color ?? '', areaId: t?.areaId ?? null, override: t?.override ?? false, projectId: t?.projectId ?? preset.projectId ?? null, visionId: t?.visionId ?? preset.visionId ?? null, goalId: t?.goalId ?? preset.goalId ?? null,
     priority: t?.priority ?? (0 as Task['priority']), day: t?.day ?? preset.day ?? null, span: t?.span ?? ('day' as Task['span']), time: had !== null ? clock(had) : preset.start !== undefined ? clock(preset.start) : '', minutes: t?.minutes ?? 60, persistent: t?.persistent ?? false,
-    steps: old.map((s): Step => ({ id: s.id, title: s.title })), note: '',
+    steps: old.map((s): Step => ({ id: s.id, title: s.title })), note: '', waits: (t?.pending ? { text: t.pending.text, link: t.pending.link, remind: t.pending.remind } : null) as Waits | null,
   })
   const put = (c: Partial<typeof f>) => set(x => ({ ...x, ...c })), kind = f.persistent ? 'list' : isProject ? 'project' : 'task', example = useExample(`${kind}s`)
   const start = f.day && f.span === 'day' && !isProject ? parseTime(f.time) : null, problem = f.time.trim() && f.day && f.span === 'day' && start === null ? 'Write the time like 14:30.' : ''
   const week = weekOf(today), when = [['Today', today, 'day'], ['Tomorrow', addDays(today, 1), 'day'], ['This week', week, 'week'], ['Next week', addDays(week, 7), 'week'], ['No day', null, 'day']] as const
   const now = when.findIndex(([, d, s]) => (f.span === 'week' && f.day ? s === 'week' && d === weekOf(f.day) : s === 'day' && d === f.day)), links = linkOptions(data, linkId(f) ?? '')
-  const saving = useSave(back)
+  const saving = useSave(back), [was] = useState(() => JSON.stringify(f.waits))
   const save = (e: FormEvent) => {
     e.preventDefault()
     if (!f.title.trim() || problem) return
-    const { steps, note: text, time: _, ...rest } = f, all: Partial<Task> & { title: string } = { ...rest, title: f.title.trim(), isProject, start: isProject ? null : start, day: f.persistent ? null : f.day }
+    const { steps, note: text, time: _, waits, ...rest } = f, all: Partial<Task> & { title: string } = { ...rest, title: f.title.trim(), isProject, start: isProject ? null : start, day: f.persistent ? null : f.day }
     saving(async () => {
-      const id = t ? t.id : await addTask(all)
+      const id = t ? t.id : await addTask({ ...all, ...(waits && !f.persistent && { pending: { ...waits, since: today } }) })
       if (t) await keepChanges(t, all)
+      if (t && !t.doneDay && JSON.stringify(waits) !== was) await pend(t, f.persistent ? null : waits)
       if (isProject) await saveSteps(id, old, steps)
       await attachNote({ table: 'tasks', id }, text)
+      preset.then?.({ table: 'tasks', id })
     })
   }
   const keepChanges = async (t: Task, all: Partial<Task>) => {
@@ -84,6 +87,7 @@ export function TaskForm({ task: t, project = false, preset = {} }: { task: Task
           )}
           <fieldset><legend>Priority</legend><Choice label="Priority" value={f.priority} onPick={priority => put({ priority })}
             options={[[0, 'None'], [1, <><b className="priority" data-priority={1}>!</b> Low</>], [2, <><b className="priority" data-priority={2}>!!</b> Medium</>], [3, <><b className="priority" data-priority={3}>!!!</b> High</>]]} /></fieldset>
+          {!f.persistent && !t?.doneDay && <fieldset><legend>Status</legend><Choice label="Status" value={f.waits ? 1 : 0} onPick={v => put({ waits: v ? NOTHING : null })} options={[[0, 'Active'], [1, '⏳ Pending']]} />{f.waits && <div className="sub"><PendingFields value={f.waits} self={t} onChange={waits => put({ waits })} /></div>}</fieldset>}
           {isProject && <fieldset><legend>{f.persistent ? 'On the list' : 'Steps'}</legend><Steps value={f.steps} onChange={steps => put({ steps })} list={f.persistent} /></fieldset>}
           <fieldset>
             <legend>Belongs to</legend>

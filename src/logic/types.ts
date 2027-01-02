@@ -73,7 +73,17 @@ export interface Task extends Synced, Look, Link {
   frog: string | null
   /** Days it was planned for and left open. */
   missed: { from: string; to: string }[]
+  /** What it is waiting for. While it does, it rests: it doesn't count for a day. */
+  pending: Pending | null
+  /** Days it was pending before, both included. */
+  waited: Waited[]
 }
+/** In words, or something that has to be finished first. `remind` is a day to think of it again. */
+export interface Pending { since: string; text: string; link: NoteLink | null; remind: string | null }
+/** `was` is only kept when it opened by itself, so that it can go back to waiting if that was a mistake. */
+export interface Waited { from: string; to: string; was: Pending | null }
+/** A time off, both days included. Without an end it still goes on. */
+export interface Holiday extends Synced { from: string; to: string | null }
 /** A target that was reached before the goal went further. */
 export interface Stage { from: number; start: string; target: number; due: string; value: number; day: string }
 /** `from`, `createdDay`, `target` and `due` describe the current stage. */
@@ -118,7 +128,85 @@ export interface Entry extends Synced { templateId: string; day: string; created
   trashed: number | null
 }
 
+// ---- Timers ----
+
+/** A step of a routine. Without `seconds` it lasts until Continue is pressed. `sound` plays when it starts: '' is the standard one. */
+export interface Step { id: string; kind: 'step'; name: string; icon: string; color: string; seconds: number | null
+  /** Stop at its end, until Continue is pressed. */
+  wait: boolean
+  sound: string
+  links: NoteLink[]
+  /** The working part of a Pomodoro. Finished ones are counted. */
+  focus: boolean
+}
+/** Everything in it is done several times, with a rest of some seconds in between. It can hold one more of its kind. */
+export interface Repeat { id: string; kind: 'repeat'; times: number; rest: number; items: Part[] }
+export type Part = Step | Repeat
+/** `sound` is for the end. */
+export interface Routine extends Synced { name: string; description: string; icon: string; color: string; order: number; hidden: boolean; groupId: string | null; createdAt: number; sound: string; links: NoteLink[]; items: Part[] }
+export interface Group extends Synced { name: string; icon: string; order: number }
+
+export type ClockKind = 'stopwatch' | 'timer' | 'routine'
+/**
+ * The one clock of the app, with the id 'now'. Everything about it follows from the time of day, so it stays right when
+ * the app is closed. Times are in milliseconds.
+ */
+export interface Clock extends Synced {
+  kind: ClockKind
+  /** When it was first started. */
+  started: number
+  /** How long this step, or all of it without a routine, had run when it was last set going. */
+  ran: number
+  /** When it was last set going. Null while it stands still. */
+  since: number | null
+  /** How long a timer takes. */
+  length: number
+  /** Where a stopwatch stood at every lap. */
+  laps: number[]
+  links: NoteLink[]
+  /** Its own copy, so that changing the routine doesn't disturb it. */
+  routine: Pick<Routine, 'id' | 'name' | 'icon' | 'color' | 'sound' | 'items'> | null
+  /** Which step it is at, counting repeated ones. */
+  at: number
+  /** The step is over, and Continue has to be pressed. */
+  waits: boolean
+  /** Time spent in each step of the routine, by its id. */
+  spent: Record<string, number>
+  /** Pomodoro rounds that were finished. */
+  rounds: number
+  /** When it came to its end. Then it only waits for an answer. */
+  ended: number | null
+}
+
+/** What time was spent on. `amount` is what it added to a habit or a goal, or null if it added nothing. */
+export interface LogLink extends NoteLink { seconds: number; amount: number | null; name: string; icon: string }
+export interface TimeLog extends Synced {
+  kind: ClockKind | 'hand'
+  /** The name of the routine, if it was one. */
+  name: string
+  icon: string
+  routineId: string | null
+  day: string
+  /** Minutes after midnight. */
+  start: number | null
+  seconds: number
+  rounds: number
+  laps: number[]
+  links: LogLink[]
+  createdAt: number
+}
+/** A sound of one's own. Like pictures, they live apart from the rest. */
+export interface Sound extends Synced { name: string; data: string }
+
 export interface Data {
+  holidays: Holiday[]
+  /** Null while nothing runs. */
+  clock: Clock | null
+  /** All of them, hidden ones too. */
+  routines: Routine[]
+  groups: Group[]
+  /** The latest first. */
+  timeLogs: TimeLog[]
   notes: Note[]
   /** All of them, hidden ones too. */
   templates: Template[]
@@ -136,7 +224,7 @@ export interface Data {
   tasks: Task[]
   profile: Profile | null
 }
-export const TABLES = ['areas', 'habits', 'checkins', 'tasks', 'goals', 'goalLogs', 'visions', 'images', 'profile', 'notes', 'templates', 'entries'] as const
+export const TABLES = ['areas', 'habits', 'checkins', 'tasks', 'goals', 'goalLogs', 'visions', 'images', 'profile', 'notes', 'templates', 'entries', 'holidays', 'clock', 'routines', 'groups', 'timeLogs', 'sounds'] as const
 export type TableName = (typeof TABLES)[number]
 
 export const GREY = '#6b7391'

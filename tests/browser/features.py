@@ -26,7 +26,7 @@ with sync_playwright() as p:
     go('habits'); g.click('[aria-label="Group by"]'); W(200); g.click('.list:popover-open button:has-text("Area")'); W(200); go('today')
     KEPT=['areas','habits','checkins','tasks','goals','goalLogs','visions','notes']; sees=lambda:[g.inner_text('.momentum-score strong'),g.locator('.line-name').all_inner_texts(),g.locator('.line-group h3').all_inner_texts(),g.locator('.task-title').all_inner_texts()]
     before={t:tab(t) for t in KEPT}; saw=sees(); link(DIST); g.goto(U); W(2500); g.goto(U); W(1500)
-    S.check('an update keeps every entry',[t for t in KEPT if tab(t)!=before[t]]); S.check('and shows the same day',sees()==saw); S.check('momentum and groups',saw)
+    old=lambda t:[{k:v for k,v in x.items() if k not in ('pending','waited')} for x in tab(t)]; S.check('an update keeps every entry',[t for t in KEPT if old(t)!=[{k:v for k,v in x.items() if k not in ('pending','waited')} for x in before[t]]]+[x['id'] for x in tab('tasks') if x.get('pending') or x.get('waited')!=[]]); S.check('and shows the same day',sees()==saw); S.check('momentum and groups',saw)
     G=[x for x in tab('goals') if not x['deleted']]
     S.check('goal and its stages',[(x['name'],x['target'],len(x['stages'])) for x in G])
     S.check('areas',[a['icon']+a['name'] for a in sorted(tab('areas'),key=lambda a:a['order'])])

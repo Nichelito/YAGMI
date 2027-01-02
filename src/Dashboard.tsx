@@ -1,7 +1,7 @@
-import { activity, addDays, areaScores, attention, daySummary, entryFor, fireDays, goalIcon, goalState, range, SCORE, scores as dayScores, type Attention } from './logic'
+import { activity, addDays, areaScores, attention, daySummary, entryFor, fireDays, goalIcon, goalState, isHoliday, range, roundsPerDay, SCORE, scores as dayScores, type Attention } from './logic'
 import { useApp, type Table } from './app-context'
 import { DayBars, MomentumCard, Stretch } from './Bars'
-import { Calendar, MomentumChart, ScoreChart, Wheel } from './charts'
+import { AmountChart, Calendar, MomentumChart, ScoreChart, Wheel } from './charts'
 import { usePress } from './press'
 import type { ReactNode } from 'react'
 
@@ -15,7 +15,7 @@ function Item({ table, id, children }: { table: Table; id: string; children: Rea
 }
 
 export function Dashboard() {
-  const { data, today, points, journal } = useApp(), marks = dayScores(data), months = range(addDays(today, -90), today)
+  const { data, today, points, journal } = useApp(), rounds = roundsPerDay(data.timeLogs), month = range(addDays(today, -29), today), marks = dayScores(data), months = range(addDays(today, -90), today)
   const all = attention(data, today), list = all.slice(0, MOST), scores = areaScores(data, today), { done, total } = daySummary(data, today, today).all, fire = fireDays(points)
   const goals = data.goals.map(g => ({ g, s: goalState(data, g, today) })).filter(x => x.s.status !== 'reached' && x.s.status !== 'done').slice(0, 4)
   return (
@@ -28,7 +28,7 @@ export function Dashboard() {
           {all.length > MOST && <p className="hint">and {all.length - MOST} more in Tasks, Projects and Goals.</p>}
           <h2>Today</h2>
           <DayBars day={today} />
-          <p className="hint">{total ? `${done} of ${total} done` : 'Nothing due today'}</p>
+          <p className="hint">{isHoliday(today) ? '🌴 Holiday mode is on' : total ? `${done} of ${total} done` : 'Nothing due today'}</p>
           <Stretch day={today} />
           {goals.length > 0 && (
             <>
@@ -59,6 +59,11 @@ export function Dashboard() {
             <h2>Day Score</h2>
             <ScoreChart scores={marks} days={months} onPick={day => journal({ what: 'read', entry: entryFor(data, SCORE, day)!.id })} />
             <p className="hint">The last 3 months. Days without a score are left out.</p>
+          </div>}
+          {rounds.size > 0 && <div className="scores">
+            <h2>Pomodoro</h2>
+            <AmountChart target={null} unit="rounds" days={month.map(day => ({ day, amount: rounds.get(day) ?? 0 }))} />
+            <p className="hint">{month.reduce((n, d) => n + (rounds.get(d) ?? 0), 0)} finished rounds in the last 30 days.</p>
           </div>}
           <h2>What you finished</h2><Calendar today={today} values={activity(data)} scale={n => (n === 0 ? 0 : n < 3 ? 1 : n < 6 ? 2 : n < 9 ? 3 : 4)} caption={(n, day) => `${n} finished ${day}`} hint="A stronger colour means more finished." /></section>
       </div>

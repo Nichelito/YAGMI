@@ -18,14 +18,14 @@ const tick = (day: string, level: Level = 2, habitId = 'h', amount: number | nul
 const own = (c: Checkin[], id = 'h') => ownOf(c, id)
 const task = (over: Partial<Task> = {}): Task => ({
   id: 't', title: 'x', createdAt: 1, icon: '', color: '', areaId: null, visionId: null, goalId: null, override: false, priority: 0, day: null, span: 'day', start: null, minutes: 60,
-  doneDay: null, isProject: false, persistent: false, projectId: null, frog: null, missed: [], ...stamp, ...over,
+  doneDay: null, isProject: false, persistent: false, projectId: null, frog: null, missed: [], pending: null, waited: [], ...stamp, ...over,
 })
 const vision = (over: Partial<Vision> = {}): Vision => ({ id: 'v', name: 'Actor', text: '', image: null, icon: '🎬', color: '#112233', areaId: 'work', order: 0, createdDay: '2026-03-01', doneDay: null, ...stamp, ...over })
 const goal = (over: Partial<Goal> = {}): Goal => ({
   id: 'g', name: 'Pages', visionId: null, override: false, icon: '', color: '', areaId: null, unit: 'pages', from: 0, target: 1000, createdDay: '2026-03-01', due: '2026-06-09', doneDay: null, doneValue: null, stages: [], ...stamp, ...over,
 })
 const log = (day: string, value: number, fed = 0): GoalLog => ({ id: `g:${day}`, goalId: 'g', day, value, fed, ...stamp })
-const data = (over: Partial<Data> = {}): Data => ({ areas: DEFAULT_AREAS, visions: [], habits: [], pastHabits: [], checkins: [], tasks: [], goals: [], goalLogs: [], profile: null, notes: [], templates: [], entries: [], entryTrash: [], ...over })
+const data = (over: Partial<Data> = {}): Data => ({ areas: DEFAULT_AREAS, visions: [], habits: [], pastHabits: [], checkins: [], tasks: [], goals: [], goalLogs: [], profile: null, notes: [], templates: [], entries: [], entryTrash: [], holidays: [], clock: null, routines: [], groups: [], timeLogs: [], ...over })
 const sets: Measure = { unit: 'sets', target: 12, levels: { min: 6, bonus: 15 }, per: 'time' }
 const last = (h: Habit[], c: Checkin[], today: string) => momentum(h, c, today).at(-1)!.value
 const tenDays = range('2026-03-01', '2026-03-10').map(d => tick(d))
@@ -492,7 +492,9 @@ describe('notes', () => {
 
 describe('backup', () => {
   const file = (version: number, d: object) => JSON.stringify({ app: 'yagmi', version, ...d })
-  const full = () => ({ areas: DEFAULT_AREAS, visions: [vision()], habits: [habit()], checkins: [tick(D(1))], tasks: [task()], goals: [goal()], goalLogs: [log(D(2), 5)], images: [{ id: 'i', data: 'data:image/png;base64,AAAA', ...stamp }], profile: [] as object[], notes: [{ id: 'n', text: 'Hi\nthere', pinned: true, createdAt: 1, editedAt: 2, link: { table: 'habits', id: 'h' }, archived: null, trashed: null, ...stamp }], templates: BUILT_IN.slice(0, 1), entries: [entry()] })
+  const full = () => ({ areas: DEFAULT_AREAS, visions: [vision()], habits: [habit()], checkins: [tick(D(1))], tasks: [task()], goals: [goal()], goalLogs: [log(D(2), 5)], images: [{ id: 'i', data: 'data:image/png;base64,AAAA', ...stamp }], profile: [] as object[], notes: [{ id: 'n', text: 'Hi\nthere', pinned: true, createdAt: 1, editedAt: 2, link: { table: 'habits', id: 'h' }, archived: null, trashed: null, ...stamp }], templates: BUILT_IN.slice(0, 1), entries: [entry()], ...fresh() })
+  /** What came with version 8. */
+  const fresh = () => ({ holidays: [] as object[], clock: [] as object[], routines: [] as object[], groups: [] as object[], timeLogs: [] as object[], sounds: [] as object[] })
   it('reads its own format', () => expect(parseBackup(file(VERSION, full())).tables).toEqual(full()))
   it('reads a backup from before the journal', () => {
     const { templates: _, entries: __, notes, ...before } = full(), old = notes.map(({ archived: _, trashed: __, ...n }) => n)
@@ -502,6 +504,10 @@ describe('backup', () => {
     const { entries, templates, ...rest } = full(), old = entries.map(({ archived: _, trashed: __, ...e }) => e), star = [{ ...templates[0], icon: '⭐' }, { ...templates[0], id: 'mine', icon: '⭐' }]
     const { tables } = parseBackup(file(6, { ...rest, entries: old, templates: star }))
     expect([tables.entries, tables.templates.map(t => (t as unknown as { icon: string }).icon)]).toEqual([entries, ['📆', '⭐']])
+  })
+  it('reads a backup from before the timers, and nothing was pending then', () => {
+    const { holidays: _, clock: _c, routines: _r, groups: _g, timeLogs: _l, sounds: _s, tasks, ...rest } = full(), old = tasks.map(({ pending: _, waited: _w, ...t }) => t)
+    expect(parseBackup(file(7, { ...rest, tasks: old })).tables).toEqual(full())
   })
   it('puts the soonest due first, then the most important, then the first added', () => {
     const t = (id: string, x: object) => ({ ...task(), id, day: null, priority: 0, doneDay: null, start: null, ...x }) as Task

@@ -15,7 +15,7 @@ ln -s "$PWD/node_modules" "$work/old/node_modules"
 npm run build >/dev/null
 echo "Screenshots go to $YAGMI_TEST_OUT"
 failed=0
-for test in features journal details stability; do
+for test in ${YAGMI_TEST_ONLY:-features journal details stability timers}; do
   [ -f "tests/browser/$test.py" ] || continue
   echo "--- $test"
   python3 "tests/browser/$test.py" || failed=1

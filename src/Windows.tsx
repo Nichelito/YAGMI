@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { openUnder } from './logic'
 import { useApp, type Kind, type Preset, type Sure, type Table } from './app-context'
+import { ClockWindow, type ClockWin } from './ClockWindows'
 import { FurtherForm, GoalForm } from './GoalForm'
 import { HabitForm } from './HabitForm'
 import { JournalWindow, type JournalWin } from './JournalWindows'
@@ -8,13 +9,14 @@ import { TaskForm } from './TaskForm'
 import { ViewWindow } from './View'
 import { VisionForm } from './Vision'
 
-export type Win = { mode: 'view'; table: Table; id: string; moving: boolean } | { mode: 'edit' | 'further'; table: Table; id: string } | { mode: 'new'; kind: Kind; preset: Preset } | { mode: 'journal'; w: JournalWin }
+export type Win = { mode: 'view'; table: Table; id: string; moving: boolean } | { mode: 'edit' | 'further'; table: Table; id: string } | { mode: 'new'; kind: Kind; preset: Preset } | { mode: 'journal'; w: JournalWin } | { mode: 'clock'; w: ClockWin }
 
 /** The window on top of the page. Going from one item to a linked one keeps the way back. */
 export function Windows({ stack, close }: { stack: Win[]; close: () => void }) {
   const { data } = useApp(), w = stack.at(-1)
   if (!w) return null
   if (w.mode === 'journal') return <JournalWindow key={`${stack.length}${JSON.stringify(w.w)}`} w={w.w} />
+  if (w.mode === 'clock') return <ClockWindow key={`${stack.length}${JSON.stringify(w.w)}`} w={w.w} />
   const key = `${stack.length}${w.mode}${'id' in w ? w.id : w.kind}${w.mode === 'view' && w.moving}`
   if (w.mode === 'view') return <ViewWindow key={key} table={w.table} id={w.id} moving={w.moving} deeper={stack.length > 1} close={close} />
   const id = w.mode === 'new' ? null : w.id, preset = w.mode === 'new' ? w.preset : {}, kind: Kind = w.mode === 'new' ? w.kind : w.table, find = <T extends { id: string }>(l: T[]) => l.find(x => x.id === id) ?? null
@@ -38,7 +40,7 @@ export function Guard({ table, id, onReview, onAnyway, onClose }: { table: 'goal
   )
 }
 
-/** Asks before something is gone for good. */
+/** Asks before something is gone for good, or before something that needs a choice. */
 export function SureAsk({ ask: a, onClose }: { ask: Sure; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => { ref.current!.showModal() }, [])
@@ -46,7 +48,10 @@ export function SureAsk({ ask: a, onClose }: { ask: Sure; onClose: () => void })
     <dialog ref={ref} className="ask sure" aria-label={a.title} onCancel={e => { e.preventDefault(); onClose() }}>
       <h2>{a.title}</h2>
       <p>{a.text}</p>
-      <div className="dialog-actions"><button className="secondary" autoFocus onClick={onClose}>Cancel</button><button className="destroy" onClick={() => { onClose(); a.run() }}>{a.yes}</button></div>
+      {a.lines && <ul className="ask-lines">{a.lines.map(l => <li key={l}>{l}</li>)}</ul>}
+      {a.only ? <div className="dialog-actions"><button className="primary" autoFocus onClick={onClose}>{a.yes}</button></div>
+        : a.other ? <div className="ask-three"><button className={a.calm ? 'primary' : 'destroy'} onClick={() => { onClose(); a.run() }}>{a.yes}</button><button className={`secondary ${a.calm ? '' : 'danger-quiet'}`} onClick={() => { onClose(); a.other!.run() }}>{a.other.text}</button><button className="secondary" autoFocus onClick={onClose}>Cancel</button></div>
+          : <div className="dialog-actions"><button className="secondary" autoFocus onClick={onClose}>Cancel</button><button className={a.calm ? 'primary' : 'destroy'} onClick={() => { onClose(); a.run() }}>{a.yes}</button></div>}
     </dialog>
   )
 }

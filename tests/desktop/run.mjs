@@ -97,7 +97,7 @@ await step('go back to a dated copy', async () => {
   await go('settings'); await page.click('text="Other vaults…"'); await page.click('.vaults button:has-text("My life")'); await page.waitForSelector('.shell nav'); await wait(300)
   const day = path.join(LIFE, 'copies', '2026-01-02.json'), today = fs.readdirSync(path.join(LIFE, 'copies')).sort().at(-1), copy = JSON.parse(read(LIFE, 'copies', today)); copy.tasks = rows(LIFE, 'tasks').filter(t => t.title !== 'Written meanwhile'); fs.writeFileSync(day, JSON.stringify(copy))
   await page.locator('.task-line:has-text("Before the crash") .edit').click({ timeout: 100 }).catch(() => {}); await go('tasks'); await page.click('.task-line:has-text("Before the crash") .edit'); await page.click('text="Delete task"'); await wait(500); const r = [await titles()]
-  await go('settings'); await page.click('text="Go back to…"'); await wait(200); await shot('copies'); await page.click('.list:popover-open button:has-text("January 2")'); await shot('go-back'); await page.click('dialog[open] >> text="Go back"'); await page.waitForSelector('.shell nav'); await wait(600)
+  await go('settings'); await page.click('text="Go back to…"'); await wait(200); await shot('copies'); await page.click('.list:popover-open button:has-text("January 2 2026")'); await shot('go-back'); await page.click('dialog[open] >> text="Go back"'); await page.waitForSelector('.shell nav'); await wait(600)
   return [...r, await titles(), fs.readdirSync(path.join(LIFE, 'copies')).filter(f => f.includes('before going back')).length]
 }, [['Buy oat milk', 'Written meanwhile'], ['Before the crash', 'Buy oat milk'], 1])
 const release = digest => app.evaluate(({ net, shell }, digest) => {
@@ -124,8 +124,27 @@ await step('after an update it says so, once', async () => {
   const memory = path.join(home, '.config', 'YAGMI', 'yagmi.json'), said = () => page.locator('.notice').allInnerTexts(); fs.writeFileSync(memory, JSON.stringify({ ...JSON.parse(read(memory)), version: '0.0.1' }))
   await start(); const r = [(await said()).map(t => t.replace(/[\d.]+\.$/, 'N.'))]; await page.reload(); await page.waitForSelector('.shell nav'); await wait(300); r.push(await said()); await close(); await start(); r.push(await said()); await close(); return r
 }, [['YAGMI is now version N.'], [], []])
+await step('a vault from 0.4.1 opens with everything, and a copy of how it was', async () => {
+  const about = path.join(LIFE, 'yagmi.json'), before = rows(LIFE, 'tasks').map(({ pending: _, waited: __, ...t }) => t)
+  fs.writeFileSync(path.join(LIFE, 'data', 'tasks.json'), JSON.stringify(before)); for (const t of ['holidays', 'clock', 'routines', 'groups', 'timeLogs', 'sounds']) fs.rmSync(path.join(LIFE, 'data', `${t}.json`)); fs.rmSync(path.join(LIFE, 'sounds'), { recursive: true, force: true })
+  fs.writeFileSync(about, JSON.stringify({ ...JSON.parse(read(about)), version: 7 })); await start(); const now = rows(LIFE, 'tasks')
+  return [JSON.parse(read(about)).version, now.length === before.length, now.every((t, i) => Object.entries(before[i]).every(([k, v]) => JSON.stringify(t[k]) === JSON.stringify(v)) && t.pending === null), fs.readdirSync(path.join(LIFE, 'copies')).some(f => f.includes('before version 8'))]
+}, [8, true, true, true])
+await step('a clock: closing asks first, and it goes on while the app is closed', async () => {
+  await go('timers'); await page.click('.round'); await wait(600); await say(0); await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].close()); await wait(500)
+  const r = [await app.evaluate(() => globalThis.asked), rows(LIFE, 'clock').length]; await say(1); await close(); await wait(2500); await start(); await wait(400); r.push(await page.locator('dialog[open] h2').allInnerTexts(), await page.locator('dialog[open] button').allInnerTexts()); await page.click('text="Go to Timer"'); await wait(300)
+  r.push(Number.parseInt(await page.locator('.digits').innerText()) >= 3); await page.click('.round'); await wait(200); await page.click('text="Reset"'); await page.click('dialog[open] .destroy'); await wait(500); r.push(rows(LIFE, 'clock')[0].deleted); return r
+}, [['A clock is running'], 1, ['There’s a stopwatch running'], ['Stay here', 'Go to Timer'], true, true])
+await step('a timer ends by itself', async () => {
+  await page.click('.timer-tabs >> text="Timer"'); await page.keyboard.press('1'); await page.keyboard.press('Enter'); await wait(2200); const r = [await page.locator('.end-window h2').innerText()]; await page.click('dialog[open] >> text="Stop"'); await wait(300); return [...r, await page.locator('.pad').count()]
+}, ['⏰ Time is up: 1 s', 1])
+await step('a sound of one’s own is a file in the vault, and is there again', async () => {
+  const n = 24000, b = Buffer.alloc(44 + n * 2); b.write('RIFF', 0); b.writeUInt32LE(36 + n * 2, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(24000, 24); b.writeUInt32LE(48000, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(n * 2, 40); for (let i = 0; i < n; i++) b.writeInt16LE(Math.round(9000 * Math.sin(i / 9)), 44 + i * 2)
+  await page.click('.timer-tabs >> text="Timer"'); await page.click('.bell'); await page.click('.bell-pop .pick'); await page.setInputFiles('.add-sound input', { name: 'Ping.wav', mimeType: 'audio/wav', buffer: b }); await page.click('text="Keep it"'); await wait(1500)
+  const files = fs.readdirSync(path.join(LIFE, 'sounds')), r = [files.length, files[0].slice(-4), fs.readFileSync(path.join(LIFE, 'sounds', files[0])).subarray(0, 4).toString(), read(LIFE, 'data', 'sounds.json').includes('base64')]; await page.keyboard.press('Escape'); await close(); await start(); await go('timers'); await page.click('.bell'); await wait(200); r.push(await page.locator('.bell-pop .pick').innerText()); await page.keyboard.press('Escape'); await shot('timers'); await close(); return r
+}, [1, '.ogg', 'OggS', false, '🔔 Ping'])
 await step('a damaged vault: back to a copy', async () => {
-  fs.writeFileSync(path.join(LIFE, 'data', 'tasks.json'), '[{"id":'); await start(); await shot('damaged'); const r = [await page.locator('[role=alert] h2').innerText(), read(LIFE, 'data', 'tasks.json')]; await page.click('[role=alert] button:has-text("January 2")'); await page.waitForSelector('.shell nav'); await wait(400); return [...r, await titles()]
+  fs.writeFileSync(path.join(LIFE, 'data', 'tasks.json'), '[{"id":'); await start(); await shot('damaged'); const r = [await page.locator('[role=alert] h2').innerText(), read(LIFE, 'data', 'tasks.json')]; await page.click('[role=alert] button:has-text("January 2 2026")'); await page.waitForSelector('.shell nav'); await wait(400); return [...r, await titles()]
 }, ['“My life” could not be opened', '[{"id":', ['Before the crash', 'Buy oat milk']])
 await step('a missing vault: says so, and the others are there', async () => { await close(); fs.renameSync(LIFE, `${LIFE} x`); await start(); await shot('missing'); const r = [(await page.locator('[role=alert]').innerText()).includes('The folder isn’t there'), await page.locator('.vaults strong').allInnerTexts()]; fs.renameSync(`${LIFE} x`, LIFE); await page.click('text="Try again"'); await page.waitForSelector('.shell nav'); return r }, [true, ['My life', 'Old stuff', 'Work']])
 await close()

@@ -3,22 +3,24 @@ import { addTask, editTask } from './db'
 import { goalOf, lookOf, visionOf, withId, type Task } from './logic'
 import { useApp } from './app-context'
 import { Grouped, ListBar, useList, useListed } from './ListBar'
+import { PendingButton, useWaiting } from './Pending'
 import { COLUMNS, setPrefs, usePrefs, type Column } from './prefs'
-import { Dots, Frog, PRIORITIES, PriorityMark, TaskCheck, useFrog, useOpenTask, useTaskFacts } from './TaskRow'
+import { Dots, Frog, PRIORITIES, PriorityMark, StartClock, TaskCheck, useFrog, useOpenTask, useTaskFacts } from './TaskRow'
 import { Chevron, Choices, LineField, PopButton, useAddLine } from './ui'
 
 const NAMES: Record<Column, string> = { due: 'Due date', priority: 'Priority', area: 'Area', vision: 'Vision', goal: 'Goal', project: 'Project' }
 
 function Line({ task: t, show }: { task: Task; show: Column[] }) {
-  const { data, edit } = useApp(), press = useOpenTask(t), area = data.areas.find(a => a.id === lookOf(data, t).areaId), { late, facts } = useTaskFacts(t, { project: true }), frog = useFrog(t)
+  const { data, edit } = useApp(), press = useOpenTask(t), area = data.areas.find(a => a.id === lookOf(data, t).areaId), { late, facts } = useTaskFacts(t, { project: true }), frog = useFrog(t), waiting = useWaiting(t)
   const cell: Record<Column, ReactNode> = {
-    due: late ? <b className="overdue">{late}</b> : facts.join(', '), priority: t.priority ? <><PriorityMark priority={t.priority} /> {PRIORITIES[t.priority]}</> : '',
+    due: late ? <b className="overdue">{late}</b> : facts.filter(f => f !== waiting).join(', '), priority: t.priority ? <><PriorityMark priority={t.priority} /> {PRIORITIES[t.priority]}</> : '',
     area: area && `${area.icon} ${area.name}`, vision: visionOf(data, t)?.name, goal: goalOf(data, t)?.name, project: withId(data.tasks, t.projectId)?.title,
   }
   return (
-    <div className="task-line" data-done={!!t.doneDay} data-frog={frog}>
+    <div className="task-line" data-done={!!t.doneDay} data-frog={frog} data-pending={!!waiting}>
       <TaskCheck task={t} />
-      <button className="task-open" {...press}><span className="task-title">{t.title || 'Untitled'}{frog && <> <Frog /></>}</span></button>
+      <button className="task-open" {...press}><span className="task-title">{t.title || 'Untitled'}{frog && <> <Frog /></>}{waiting && <small className="waiting">{t.pending ? '' : '⏳ '}{waiting}</small>}</span></button>
+      {!t.doneDay && <span className="row-signs"><StartClock link={{ table: 'tasks', id: t.id }} name={t.title || 'Untitled'} /><PendingButton task={t} /></span>}
       <Dots name={t.title || 'Untitled'} onEdit={() => edit('tasks', t.id)} />
       {COLUMNS.filter(c => show.includes(c)).map(c => <span key={c} className="task-cell" data-column={c} title={NAMES[c]}>{cell[c]}</span>)}
     </div>

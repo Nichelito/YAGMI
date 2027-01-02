@@ -3,6 +3,7 @@ import { addsUp, lookOf, ruleNow, ruleOn, standing, streak, type Habit } from '.
 import { useApp } from './app-context'
 import { usePress } from './press'
 import { paint } from './colors'
+import { StartClock } from './TaskRow'
 import { count, number, readNumber } from './ui'
 
 export const LEVELS = { 1: 'Commit', 2: 'Target', 3: 'Bonus' } as const
@@ -50,6 +51,7 @@ export function HabitLine({ habit: h, day }: { habit: Habit; day: string }) {
         {look.icon && <span className="line-icon" aria-hidden="true">{look.icon}</span>}
         <span className="line-text"><span className="line-name">{h.name}</span>{facts.length > 0 && <span className="line-facts">{facts.join(' · ')}</span>}</span>
       </button>
+      {day === today && <StartClock link={{ table: 'habits', id: h.id }} name={h.name} />}
       {m && (
         <label className="amount">
           <input ref={field} inputMode="decimal" value={text} placeholder="0" disabled={future} aria-label={`${h.name}, ${m.unit || 'amount'}`} title="Type an amount, or +5 to add to it"

@@ -10,7 +10,9 @@ import { paint } from './colors'
 import { GoalActions, GoalProgress, useGoal } from './GoalParts'
 import { howOften } from './HabitLine'
 import { ItemNotes } from './NotePop'
-import { Frog, PRIORITIES, TaskCheck, TaskRow, useFrog } from './TaskRow'
+import { PendingButton, pendingFact, useWaiting } from './Pending'
+import { Frog, PRIORITIES, StartClock, TaskCheck, TaskRow, useFrog } from './TaskRow'
+import { TimeSpent } from './TimeSpent'
 import { count, Finished, LineField, linkOptions, Modal, number, Pick, readLink, useAddLine } from './ui'
 import { cover, HELP, useImage } from './Vision'
 
@@ -110,7 +112,7 @@ function HabitView({ habit: h }: { habit: Habit }) {
 }
 
 function TaskView({ task: t }: { task: Task }) {
-  const { data, today, toggleTask } = useApp(), line = useAddLine(title => addStep(t, title))
+  const { data, today, toggleTask } = useApp(), waiting = useWaiting(t), line = useAddLine(title => addStep(t, title))
   const p = placed(t, today), steps = data.tasks.filter(x => x.projectId === t.id), open = firstUp(steps.filter(x => !x.doneDay), today), finished = steps.filter(x => x.doneDay).sort((a, b) => b.doneDay!.localeCompare(a.doneDay!) || b.updatedAt - a.updatedAt), done = finished.length
   const rows = (list: Task[]) => <ul className="children">{list.map(x => <li key={x.id}><TaskRow task={x} hide={{ project: true, look: !x.override }} /></li>)}</ul>
   const name = (d: string) => { const n = nameDay(d, today); return n[0].toUpperCase() + n.slice(1) }
@@ -121,6 +123,7 @@ function TaskView({ task: t }: { task: Task }) {
   return (
     <>
       <p className="hint" data-late={p.late && !t.doneDay}>{facts.join(' · ')}</p>
+      {waiting && <p className="pending-line">{t.pending ? [pendingFact(t.pending, today), waiting !== 'pending' && waiting].filter(Boolean).join(', ') : '⏳ Its project is pending'}</p>}
       {t.isProject && !t.persistent && steps.length > 0 && <div className="progress-line" role="progressbar" aria-label="Progress" aria-valuemin={0} aria-valuemax={steps.length} aria-valuenow={done}><i style={{ width: `${(done / steps.length) * 100}%` }} /></div>}
       {open.length > 0 && rows(open)}
       {!t.projectId && !t.doneDay && <form className="add-line" onSubmit={line.submit}><LineField aria-label="Add a step" placeholder={t.persistent ? 'Add to the list' : t.isProject ? 'Next step' : 'Add a step, to make it a project'} value={line.text} maxLength={200} onChange={e => line.setText(e.target.value)} /></form>}
@@ -150,6 +153,7 @@ export function ViewWindow({ table, id, moving, deeper, close }: { table: Table;
   const goal = table === 'goals' ? data.goals.find(g => g.id === id) : undefined, habit = table === 'habits' ? data.habits.find(h => h.id === id) : undefined, task = table === 'tasks' ? data.tasks.find(t => t.id === id) : undefined
   const item = goal ?? habit ?? task, picture = useImage(story ? (id === 'me' ? data.profile?.image : vision?.image) ?? null : null)
   const color = item ? lookOf(data, item).color : (vision?.color || (id === 'me' && data.profile?.color) || '#7a3fe0'), icon = story ? (vision?.icon ?? data.profile?.icon) : item?.icon, name = goal?.name ?? habit?.name ?? task?.title ?? vision?.name ?? 'Your life statement'
+  const open = !!habit || (!!(goal ?? task ?? vision) && !(goal ?? task ?? vision)!.doneDay)
   return (
     <Modal name={name} onClose={close} className={`view-window ${story ? 'story' : ''}`}>
       {shut => (
@@ -160,10 +164,12 @@ export function ViewWindow({ table, id, moving, deeper, close }: { table: Table;
             <div className="view-bar">
               {deeper && <button className="nav-arrow quiet" aria-label="Back" title="Back" onClick={back}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 6-6 6 6 6" /></svg></button>}
               {item ? <Parents of={item} /> : <span className="parents" />}
+              {open && <StartClock always link={{ table, id }} name={name || 'this'} />}{task && <PendingButton task={task} always />}
               <button className="quiet" onClick={() => edit(table, id)}>Edit</button><button className="quiet" autoFocus onClick={shut}>Close</button>
             </div>
             {id !== 'me' && <h2 className="view-title">{task && !task.isProject && <TaskCheck task={task} />}<span data-done={!!task?.doneDay}><span className="task-title">{!story && icon} {name || 'Untitled'}</span></span>{task && <FrogOf task={task} />}</h2>}
             {goal && <GoalView goal={goal} moving={moving} />}{habit && <HabitView habit={habit} />}{task && <TaskView task={task} />}{story && <VisionView vision={vision} moving={moving} />}
+            {(item || vision) && <TimeSpent link={{ table, id }} />}
             {(item || vision) && <ItemNotes link={{ table, id }} name={name} />}
           </div>
         </article>

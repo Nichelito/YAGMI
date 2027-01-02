@@ -1,12 +1,13 @@
-import { useLayoutEffect } from 'react'
+import { useLayoutEffect, type ReactNode } from 'react'
 import { getPrefs, setPrefs, usePrefs, type Page } from './prefs'
 import { arrowKeys, Chevron, PopButton } from './ui'
 
-const NAMES: Record<Page, string> = { today: 'Today', dashboard: 'Dashboard', projects: 'Projects', tasks: 'Tasks', calendar: 'Calendar', vision: 'Vision', goals: 'Goals', habits: 'Habits', notes: 'Notes', journal: 'Journal', settings: 'Settings' }
+const NAMES: Record<Page, string> = { today: 'Today', dashboard: 'Dashboard', projects: 'Projects', tasks: 'Tasks', calendar: 'Calendar', vision: 'Vision', goals: 'Goals', habits: 'Habits', notes: 'Notes', journal: 'Journal', timers: 'Timers', settings: 'Settings' }
 export const standardName = (p: Page) => NAMES[p]
 export const menuName = (p: Page) => getPrefs().menu.names[p]?.trim() || NAMES[p]
 
-export function Menu({ page }: { page: Page }) {
+/** `before` comes in front of the buttons on the right. */
+export function Menu({ page, before }: { page: Page; before?: ReactNode }) {
   const { menu, theme } = usePrefs()
   useLayoutEffect(() => { document.querySelector('nav [aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' }) }, [page])
   const link = (p: Page, close?: () => void) => !menu.hidden.includes(p) && <a key={p} href={`#${p}`} aria-current={p === page ? 'page' : undefined} onClick={close}>{menuName(p)}</a>
@@ -25,6 +26,7 @@ export function Menu({ page }: { page: Page }) {
         })}
       </nav>
       <div className="top-tools">
+        {before}
         <button className="tool" aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'} title={theme === 'dark' ? 'Light mode' : 'Dark mode'} onClick={() => setPrefs({ theme: theme === 'dark' ? 'light' : 'dark' })}>
           {theme === 'dark'
             ? <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2" /><path d="M12 2.5v2.6M12 18.9v2.6M2.5 12h2.6M18.9 12h2.6M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8" /></svg>

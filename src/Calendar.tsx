@@ -4,6 +4,7 @@ import { addTask } from './db'
 import { addDays, addMonths, clock, columns, dateSpan, dayLetters, goalState, GREY, isFrog, longDate, lookOf, monthName, monthOf, placed, quarterFrom, range, toDate, weekOf, type Task } from './logic'
 import { useApp } from './app-context'
 import { FrogAsk, FrogButton } from './Frog'
+import { Hourglass } from './Pending'
 import { useDrag } from './press'
 import { getPrefs, setPrefs, usePrefs } from './prefs'
 import { Frog, TaskCheck, TaskRow, useFrog, useOpenTask, useTaskFacts } from './TaskRow'
@@ -26,7 +27,7 @@ function Chip({ task: t, from, day, drop }: { task: Task; from: string; day?: st
   return (
     <Drag task={t} from={from}>
       <div className="chip" data-done={!!t.doneDay} data-frog={frog} data-frog-over={drop?.kind === 'frog' && drop.id === t.id} style={useEdge(t)} {...(day && !t.doneDay && { 'data-task': t.id, 'data-task-day': day })}>
-        <TaskCheck task={t} /><button {...open}>{t.title || 'Untitled'}{late ? <b className="overdue"> {late}</b> : facts.length > 0 && <span> {facts.join(', ')}</span>}</button>{frog && (day && !t.doneDay ? <FrogButton day={day} /> : <Frog />)}
+        <TaskCheck task={t} /><button {...open}><Hourglass task={t} />{t.title || 'Untitled'}{late ? <b className="overdue"> {late}</b> : facts.length > 0 && <span> {facts.join(', ')}</span>}</button>{frog && (day && !t.doneDay ? <FrogButton day={day} /> : <Frog />)}
       </div>
     </Drag>
   )
@@ -49,7 +50,7 @@ function Block({ task: t, col, cols, from, day, drop }: { task: Task; col: numbe
       <Drag task={t} from="time" className="fill">
         <div className="block" data-done={!!t.doneDay} data-frog={frog} data-frog-over={drop?.kind === 'frog' && drop.id === t.id} data-small={minutes < 60} style={edge} {...(!t.doneDay && { 'data-task': t.id, 'data-task-day': day })}>
           <TaskCheck task={t} />
-          <button {...open}><strong>{t.title || 'Untitled'}</strong><span>{clock(start)} – {clock(start + minutes)}</span></button>{frog && (t.doneDay ? <Frog /> : <FrogButton day={day} />)}
+          <button {...open}><strong><Hourglass task={t} />{t.title || 'Untitled'}</strong><span>{clock(start)} – {clock(start + minutes)}</span></button>{frog && (t.doneDay ? <Frog /> : <FrogButton day={day} />)}
         </div>
       </Drag>
       {!t.doneDay && <div className="pull" aria-hidden="true" onMouseDown={stop} onTouchStart={stop} onClick={stop}

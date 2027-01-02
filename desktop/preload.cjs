@@ -24,6 +24,8 @@ contextBridge.exposeInMainWorld('yagmi', {
   lookForUpdate: () => ask('look for update'),
   download: () => ask('download'),
   install: () => ask('install'),
+  clock: runs => ask('clock', runs),
+  tell: text => ask('tell', text),
   onProgress: on('progress'),
   onUpdate: on('update'),
   /** Before closing, everything still has to be saved. Answers whether that worked. */

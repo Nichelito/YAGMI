@@ -1,7 +1,7 @@
 import Dexie, { liveQuery, type Table } from 'dexie'
 import {
-  anchorFor, checkMeasure, COLORS, DEFAULT_AREAS, draftOf, firstWeekday, levelFor, newer, nextStage, openUnder, parseBackup, readable, relinked, replan, templatesFrom, ruleNow, ruleOn, setFeed, TABLES, unlinked, VERSION, withRule,
-  type Area, type Checkin, type Data, type Entry, type Goal, type GoalLog, type Habit, type Image, type Link, type Look, type Moment, type Note, type NoteLink, type Profile, type Rule, type Synced, type TableName, type Task, type Template, type Vision,
+  anchorFor, checkMeasure, CLOCK, COLORS, DEFAULT_AREAS, draftOf, firstWeekday, goalAfter, habitAfter, levelFor, newer, nextStage, openUnder, parseBackup, readable, relinked, released, replan, routinesFrom, setHolidays, switchHoliday, templatesFrom, waitingChanges, waits, ruleNow, ruleOn, setFeed, TABLES, unlinked, VERSION, withRule,
+  type Added, type Area, type Checkin, type Clock, type Data, type Entry, type Goal, type GoalLog, type Group, type Habit, type Holiday, type Image, type Link, type Look, type Moment, type Note, type NoteLink, type Pending, type Profile, type Routine, type Rule, type Sound, type Synced, type TableName, type Task, type Template, type TimeLog, type Vision,
 } from './logic'
 import { adoptPrefs, getPrefs } from './prefs'
 
@@ -19,6 +19,12 @@ class Store extends Dexie {
   notes!: Table<Note, string>
   templates!: Table<Template, string>
   entries!: Table<Entry, string>
+  holidays!: Table<Holiday, string>
+  clock!: Table<Clock, string>
+  routines!: Table<Routine, string>
+  groups!: Table<Group, string>
+  timeLogs!: Table<TimeLog, string>
+  sounds!: Table<Sound, string>
   constructor() {
     super('yagmi')
     // Data from before version 5 came from early tests. It isn't converted: the app starts empty instead.
@@ -34,13 +40,15 @@ class Store extends Dexie {
       await tx.table('entries').toCollection().modify(e => { e.archived ??= false; e.trashed ??= null })
       await tx.table('templates').where('id').equals('day-score').modify(t => { if (t.icon === '⭐') t.icon = '📆' })
     })
+    // Version 8 of the data: timers, pending tasks and holiday mode.
+    this.version(9).stores({ holidays: 'id', clock: 'id', routines: 'id', groups: 'id', timeLogs: 'id', sounds: 'id' }).upgrade(tx => tx.table('tasks').toCollection().modify(t => { t.pending ??= null; t.waited ??= [] }))
     this.on('populate', tx => { void tx.table('areas').bulkAdd(DEFAULT_AREAS) })
   }
 }
 export const db = new Store()
 
-const SHOWN = TABLES.filter(t => t !== 'images')
-type Rows = Omit<Data, 'pastHabits' | 'profile' | 'entryTrash'> & { profile: Profile[] }
+const SHOWN = TABLES.filter(t => t !== 'images' && t !== 'sounds')
+type Rows = Omit<Data, 'pastHabits' | 'profile' | 'entryTrash' | 'clock'> & { profile: Profile[]; clock: Clock[] }
 
 /** Makes something again only when what it is made from has changed. */
 function keep() {
@@ -57,8 +65,11 @@ function assembler(): (d: Rows) => Data {
   const ids = (rows: Synced[]) => new Set(rows.map(r => r.id))
   // Links to something deleted read as "none", and come back if the deletion is undone.
   const known = (id: string | null, set: Set<string>) => (id && set.has(id) ? id : null)
-  const [a, v, g, h, p, c, t, l, me, n, m, e, on, off] = Array.from({ length: 14 }, keep)
+  const [a, v, g, h, p, c, t, l, me, n, m, e, on, off, hol, now, r, gr, tl] = Array.from({ length: 19 }, keep)
   return d => {
+    const free = hol([d.holidays], () => alive(d.holidays).sort((x, y) => x.from.localeCompare(y.from)))
+    // Before anything is worked out from it.
+    setHolidays(free)
     const areas = a([d.areas], () => alive(d.areas).sort(byOrder)), A = () => ids(areas)
     const visions = v([d.visions, areas], () => { const all = A(); return alive(d.visions).sort(byOrder).map(x => ({ ...x, areaId: known(x.areaId, all) })) })
     const goals = g([d.goals, areas, visions], () => { const all = A(), V = ids(visions); return alive(d.goals).sort((x, y) => x.due.localeCompare(y.due)).map(x => ({ ...x, areaId: known(x.areaId, all), visionId: known(x.visionId, V) })) })
@@ -77,6 +88,8 @@ function assembler(): (d: Rows) => Data {
       profile: me([d.profile], () => d.profile.find(x => !x.deleted) ?? null), notes: n([d.notes], () => alive(d.notes).sort((x, y) => Number(y.pinned) - Number(x.pinned) || y.editedAt - x.editedAt)),
       templates: m([d.templates], () => templatesFrom(d.templates)),
       entries: on([entries], () => entries.filter(x => x.trashed === null)), entryTrash: off([entries], () => entries.filter(x => x.trashed !== null)),
+      holidays: free, clock: now([d.clock], () => d.clock.find(x => x.id === CLOCK && !x.deleted) ?? null), routines: r([d.routines], () => routinesFrom(d.routines)), groups: gr([d.groups], () => alive(d.groups).sort(byOrder)),
+      timeLogs: tl([d.timeLogs], () => alive(d.timeLogs).sort((x, y) => y.day.localeCompare(x.day) || (y.start ?? -1) - (x.start ?? -1) || y.createdAt - x.createdAt)),
     }
   }
 }
@@ -164,7 +177,7 @@ export const record = (h: Habit, day: string, value: number) => db.checkins.put(
 export const addTask = (t: Partial<Task> & { title: string }): Promise<string> =>
   db.tasks.add({
     icon: '', color: '', areaId: null, visionId: null, goalId: null, override: false, priority: 0, day: null, span: 'day', start: null, minutes: 60, doneDay: null,
-    isProject: false, persistent: false, projectId: null, frog: null, missed: [], createdAt: Date.now(), ...t, id: newId(), ...stamp(),
+    isProject: false, persistent: false, projectId: null, frog: null, missed: [], pending: null, waited: [], createdAt: Date.now(), ...t, id: newId(), ...stamp(),
   })
 export const editTask = (t: Task, change: Partial<Task>, today: string) => edit(db.tasks)(t.id, replan(t, change, today))
 export const saveTask = (id: string, change: Partial<Task>) => edit(db.tasks)(id, change)
@@ -238,8 +251,10 @@ export const moveAll = (u: Under, to: { visionId: string | null; goalId: string 
   changeAll(underList(u).map(x => ({ ...x, change: relinked(data, x.old, to, today) })))
 
 export type VisionFields = Pick<Vision, 'name' | 'text' | 'icon' | 'color' | 'areaId' | 'image'>
-export const saveVision = async (old: Vision | null, f: VisionFields, visions: Vision[], today: string) =>
-  void (old ? await edit(db.visions)(old.id, f) : await db.visions.add({ ...f, id: newId(), ...stamp(), order: nextOrder(visions), createdDay: today, doneDay: null }))
+export const saveVision = async (old: Vision | null, f: VisionFields, visions: Vision[], today: string): Promise<string> => {
+  if (old) { await edit(db.visions)(old.id, f); return old.id }
+  return db.visions.add({ ...f, id: newId(), ...stamp(), order: nextOrder(visions), createdDay: today, doneDay: null })
+}
 export const editVision = edit(db.visions)
 export async function addImage(data: string): Promise<string> {
   const id = newId()
@@ -305,6 +320,67 @@ export const newTemplateId = newId
 export const deleteTemplate = (t: Template) => db.templates.put({ ...t, subtitle: '', description: '', questions: t.questions.slice(0, 1).map(q => ({ ...q, text: '', hint: '', more: '' })), updatedAt: Date.now(), deleted: true })
 /** Back to how it came with the app. */
 export const resetTemplate = (id: string) => db.templates.delete(id)
+
+// ---- Pending ----
+
+/** Lets something wait, or ends that with null. The frogs of a project that waits are given back. */
+export const setPending = (t: Task, p: Omit<Pending, 'since'> | null, tasks: Task[], today: string) =>
+  db.transaction('rw', db.tasks, async () => {
+    await edit(db.tasks)(t.id, p ? waits(t, p, today) : released(t, today))
+    if (p && t.isProject) for (const s of tasks) if (s.projectId === t.id && s.frog && !s.doneDay) await edit(db.tasks)(s.id, { frog: null })
+  })
+/** Opens what no longer has to wait, and gives back what it opened. */
+export async function settleWaiting(data: Data, today: string): Promise<Task[]> {
+  const all = waitingChanges(data, today)
+  if (all.length) await db.transaction('rw', db.tasks, async () => { for (const c of all) await edit(db.tasks)(c.task.id, c.change) })
+  return all.filter(c => c.free).map(c => c.task)
+}
+
+// ---- Holiday mode ----
+
+export async function pressHoliday(list: Holiday[], today: string) {
+  const { id, change } = switchHoliday(list, today, newId()), old = await db.holidays.get(id)
+  await db.holidays.put({ from: today, to: null, deleted: false, ...old, ...change, id, updatedAt: Date.now() })
+}
+
+// ---- Timers ----
+
+/** The clock as it is now, or null once it is done with. */
+export const saveClock = (c: Clock | null) => (c ? db.clock.put({ ...c, ...stamp() }) : db.clock.update(CLOCK, { deleted: true, updatedAt: Date.now() }))
+export const newLogId = newId
+/** Writes a log, or takes it away, together with what that changes in habits and goals. All of it or nothing. */
+export const saveLog = (log: TimeLog, adds: Added[], data: Data, today: string, done: { clock?: boolean; remove?: boolean } = {}) =>
+  db.transaction('rw', db.timeLogs, db.checkins, db.goalLogs, db.clock, async () => {
+    for (const a of adds) {
+      const h = a.link.table === 'habits' && data.habits.find(x => x.id === a.link.id), g = a.link.table === 'goals' && data.goals.find(x => x.id === a.link.id)
+      if (h) await record(h, a.day, habitAfter(data, h, a))
+      if (g) for (const l of goalAfter(data, g, a, today)) await logGoal(g.id, l.day, l.value, l.fed)
+    }
+    await db.timeLogs.put({ ...log, updatedAt: Date.now(), deleted: !!done.remove })
+    if (done.clock) await saveClock(null)
+  })
+export const saveRoutine = (r: Routine) => db.routines.put({ ...r, ...stamp() })
+export const newRoutineId = newId
+export const deleteRoutine = (r: Routine) => db.routines.put({ ...r, updatedAt: Date.now(), deleted: true })
+export const resetRoutine = (id: string) => db.routines.delete(id)
+/** Puts routines in a new order, and the one that was moved into its group. */
+export const arrangeRoutines = (all: Routine[], ids: string[], moved?: { id: string; groupId: string | null }) =>
+  db.transaction('rw', db.routines, async () => {
+    for (const [order, id] of ids.entries()) {
+      const r = all.find(x => x.id === id)!, groupId = moved?.id === id ? moved.groupId : r.groupId
+      if (r.order !== order || r.groupId !== groupId) await saveRoutine({ ...r, order, groupId })
+    }
+  })
+export const addGroup = (name: string, icon: string, groups: Group[]) => db.groups.add({ id: newId(), name, icon, order: nextOrder(groups), ...stamp() })
+export const editGroup = edit(db.groups)
+/** A group goes, its routines stay. Gives back a way to undo it. */
+export async function deleteGroup(g: Group, routines: Routine[]): Promise<() => void> {
+  const inside = routines.filter(r => r.groupId === g.id), set = (deleted: boolean) => db.transaction('rw', db.groups, db.routines, async () => { await editGroup(g.id, { deleted }); for (const r of inside) await saveRoutine({ ...r, groupId: deleted ? null : g.id }) })
+  await set(true)
+  return () => void set(false)
+}
+export async function addSound(name: string, data: string): Promise<string> { const id = newId(); await db.sounds.add({ id, name, data, ...stamp() }); return id }
+export const deleteSound = (id: string) => db.sounds.update(id, { deleted: true, data: '', updatedAt: Date.now() })
 
 // ---- Backup ----
 

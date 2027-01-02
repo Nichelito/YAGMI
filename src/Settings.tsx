@@ -99,6 +99,7 @@ export function Settings() {
         <Choice label="Progress bar" value={prefs.bar} onPick={bar => setPrefs({ bar })} options={[['all', 'Habits and tasks together'], ['habits', 'Only habits'], ['split', 'One bar for each']]} />
         <p className="hint">Sounds</p>
         <Choice label="Sounds" value={prefs.sound} onPick={sound => { setPrefs({ sound }); playDone(4) }} options={[['none', 'None'], ['minimal', 'Minimalist'], ['full', 'Full']]} />
+        <p className="hint">Timers ring either way. Their sounds are chosen on the Timers page.</p>
         <Check on={prefs.motion} onChange={motion => setPrefs({ motion })}>Animations</Check>
       </section>
       <section>

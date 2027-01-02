@@ -1,6 +1,7 @@
 import { addDays, daysBetween, nameDay, weekOf } from './dates'
 import { active, habitRate, ownOf, ruleOn, standing } from './habits'
-import { GREY, type Area, type Data, type Feed, type Goal, type GoalLog, type Habit, type Look, type Task, type Vision } from './types'
+import { holidayDays, isHoliday } from './holiday'
+import { GREY, type Area, type Data, type Feed, type Goal, type GoalLog, type Habit, type Look, type NoteLink, type Pending, type Task, type Vision } from './types'
 
 const byId = new WeakMap<readonly { id: string }[], Map<string, unknown>>()
 /** Finds something in a list by its id, however long the list is. */
@@ -45,6 +46,47 @@ export function lookOf(data: Data, x: Linked): Seen {
   return { icon: x.icon, color: (own && x.color) || from.color, areaId: own ? x.areaId : (from.areaId ?? x.areaId), source: from.source, sourceIcon: from.sourceIcon }
 }
 
+// ---- Pending ----
+
+/** Is it waiting, by itself or with its project? */
+export const resting = (tasks: readonly Task[], t: Task): boolean => !t.doneDay && (!!t.pending || (!!t.projectId && !!openProject(tasks, t)?.pending))
+const openProject = (tasks: readonly Task[], t: Task) => { const p = withId(tasks, t.projectId); return p && !p.doneDay ? p : undefined }
+/** Was it waiting on a day? Those days never count against it. Something finished while it waited had waited until then. */
+export const waitedOn = (t: Task, day: string): boolean => t.waited.some(w => w.from <= day && day <= w.to) || (!!t.pending && t.pending.since <= day && (!t.doneDay || day < t.doneDay))
+/** The day to think of something that waits again, once it has come. */
+const reminded = (t: Task, day: string) => !t.doneDay && !!t.pending?.remind && t.pending.remind <= day
+/** What changes when it stops waiting. `was` when it happens by itself. */
+export const released = (t: Task, today: string, itself = false): Partial<Task> => (!t.pending ? {} : { pending: null, waited: itself || t.pending.since < today ? [...t.waited, { from: t.pending.since, to: addDays(today, -1), was: itself ? t.pending : null }] : t.waited })
+/** What changes when it starts to wait, or waits for something else. A frog can't wait. */
+export const waits = (t: Task, p: Omit<Pending, 'since'>, today: string): Partial<Task> => ({ pending: { ...p, since: t.pending?.since ?? today }, ...(!t.doneDay && t.frog && { frog: null }) })
+
+export interface Blocker { icon: string; name: string; open: boolean }
+/** What something waits for, if it is another item. Null when that is gone. */
+export function blockerOf(data: Data, l: NoteLink): Blocker | null {
+  if (l.table === 'tasks') { const t = withId(data.tasks, l.id); return t ? { icon: t.icon, name: t.title || 'Untitled', open: !t.doneDay } : null }
+  if (l.table === 'goals') { const g = withId(data.goals, l.id); return g ? { icon: goalIcon(g), name: g.name, open: !g.doneDay } : null }
+  if (l.table === 'visions') { const v = withId(data.visions, l.id); return v ? { icon: v.icon, name: v.name, open: !v.doneDay } : null }
+  return null
+}
+/** "the delivery" or "🎨 Paint the wall" */
+export const waitingFor = (data: Data, p: Pending): string => { const b = p.link && blockerOf(data, p.link); return b ? `${b.icon} ${b.name}`.trim() : p.text }
+/** Would this make two things wait for each other? */
+export function circular(tasks: readonly Task[], id: string, on: NoteLink): boolean {
+  const seen = new Set<string>()
+  for (let l: NoteLink | null = on; l && l.table === 'tasks' && !seen.has(l.id); ) { if (l.id === id) return true; seen.add(l.id); const t: Task | undefined = withId(tasks, l.id); if (t?.projectId === id) return true; l = t?.pending?.link ?? null }
+  return false
+}
+/** Tasks that no longer have to wait, because what they waited for is finished or gone, and those that have to after all. */
+export function waitingChanges(data: Data, today: string): { task: Task; change: Partial<Task>; free: boolean }[] {
+  return data.tasks.flatMap((t): { task: Task; change: Partial<Task>; free: boolean }[] => {
+    if (t.doneDay) return []
+    if (t.pending?.link) return blockerOf(data, t.pending.link)?.open ? [] : [{ task: t, change: released(t, today, true), free: true }]
+    // Reopened on the same day: ticking it was a mistake.
+    const last = t.waited.at(-1)
+    return !t.pending && last?.was?.link && last.to === addDays(today, -1) && blockerOf(data, last.was.link)?.open ? [{ task: t, change: { pending: last.was, waited: t.waited.slice(0, -1) }, free: false }] : []
+  })
+}
+
 // ---- Tasks ----
 
 /** Where an open task shows up now: unfinished ones move along to today, or to this week. */
@@ -53,12 +95,12 @@ export function placed(t: Task, today: string): { day: string | null; start: num
   if (t.span === 'week') { const week = weekOf(t.day), now = weekOf(today); return week < now ? { day: now, start: null, late: true } : { day: week, start: null, late: false } }
   return t.day < today ? { day: today, start: null, late: true } : { day: t.day, start: t.start, late: false }
 }
-/** Adds the days a late task was left open, before its plan changes. */
 /** What to do first: the soonest due, then the most important, then in the order it was added. */
 export function firstUp(tasks: readonly Task[], today: string): Task[] {
   const when = new Map(tasks.map(t => { const p = placed(t, today); return [t.id, t.day ? `${p.late ? t.day : p.day} ${String(p.start ?? 9999).padStart(4, '0')}` : '~'] }))
   return [...tasks].sort((a, b) => (when.get(a.id)! < when.get(b.id)! ? -1 : when.get(a.id)! > when.get(b.id)! ? 1 : 0) || b.priority - a.priority || a.createdAt - b.createdAt)
 }
+/** Adds the days a late task was left open, before its plan changes. */
 export function replan(t: Task, change: Partial<Task>, today: string): Partial<Task> {
   const leaves = 'day' in change || 'doneDay' in change
   // A frog stays with its day: planning the task for another one hands the frog back.
@@ -72,13 +114,13 @@ export function toggled(t: Task, today: string, inList = false, frog = false): P
   if (t.isProject || (inList && !t.day)) return { doneDay: today }
   return replan(t, { doneDay: today, day: today, span: 'day', start: t.day === today && t.span === 'day' ? t.start : null, frog: frog ? today : null }, today)
 }
-const wasOpenOn = (t: Task, day: string, today: string) =>
-  t.missed.some(m => m.from <= day && day <= m.to) || (!t.doneDay && t.span === 'day' && !!t.day && t.day <= day && day < today)
+const wasOpenOn = (tasks: readonly Task[], t: Task, day: string, today: string) => !waitedOn(t, day) && !(t.projectId && waitedOn(withId(tasks, t.projectId) ?? t, day)) && (
+  t.missed.some(m => m.from <= day && day <= m.to) || (!t.doneDay && t.span === 'day' && !!t.day && t.day <= day && day < today))
 
 /** The one thing of a day, while it is open. An unfinished frog moves along to today, unless a later one was chosen. */
 export function frogOf(tasks: Task[], day: string, today: string): Task | null {
   if (day < today) return null
-  const open = (t: Task) => !t.doneDay && !t.isProject && t.span === 'day' && placed(t, today).day === day
+  const open = (t: Task) => !t.doneDay && !t.isProject && t.span === 'day' && placed(t, today).day === day && !resting(tasks, t)
   const chosen = day > today ? day : tasks.reduce((m, t) => (t.frog && t.frog <= today && t.frog > m ? t.frog : m), '')
   return (chosen && tasks.find(t => t.frog === chosen && open(t))) || null
 }
@@ -108,8 +150,8 @@ export function tasksOn(tasks: Task[], day: string, today: string, sort: TaskSor
   return tasks.filter(t => {
     if (t.isProject) return false
     if (t.doneDay === day) return t.day !== null
-    if (day < today) return wasOpenOn(t, day, today)
-    return !t.doneDay && t.span === 'day' && placed(t, today).day === day
+    if (day < today) return wasOpenOn(tasks, t, day, today)
+    return !t.doneDay && (t.span === 'day' && placed(t, today).day === day || (day === today ? reminded(t, today) : t.pending?.remind === day))
   }).sort((a, b) => Number(a.doneDay === day) - Number(b.doneDay === day) || late(a) - late(b)
     || (sort === 'due' ? byDate(a, b) || byWeight(a, b) : byWeight(a, b) || byDate(a, b)) || a.createdAt - b.createdAt)
 }
@@ -161,7 +203,7 @@ export function goalState(data: Data, g: Goal, today: string): GoalState {
   const log = own.length ? own.reduce((a, b) => (b.day > a.day ? b : a)) : { value: g.from, fed: 0 }
   const live = Math.round((log.value + (fed - log.fed) * (g.target < g.from ? -1 : 1)) * 100) / 100, value = g.doneValue ?? live
   const whole = g.target - g.from, portion = whole ? Math.max(0, Math.min(1, (value - g.from) / whole)) : 1
-  const daysLeft = daysBetween(today, g.due), passed = daysBetween(g.createdDay, today) / Math.max(1, daysBetween(g.createdDay, g.due))
+  const daysLeft = daysBetween(today, g.due), free = holidayDays(g.createdDay, today), passed = (daysBetween(g.createdDay, today) - free) / Math.max(1, daysBetween(g.createdDay, g.due) - free)
   const status = g.doneDay ? 'done' : portion >= 1 ? 'reached' : daysLeft < 0 ? 'late' : portion < passed - 0.1 ? 'behind' : 'on track'
   return { value, portion, status, daysLeft, perWeek: (g.target - value) / Math.max(1, daysLeft / 7), fed }
 }
@@ -212,10 +254,10 @@ export function openUnder(data: Data, of: { goalId: string } | { visionId: strin
 
 // ---- Days, areas and what needs attention ----
 
-export interface Part { value: number; done: number; total: number }
-/** How complete a day is. Musts and tasks make up the 100%. Nice-tos are extras. */
+export interface Share { value: number; done: number; total: number }
+/** How complete a day is. Musts and tasks make up the 100%. Nice-tos are extras, and what is pending doesn't count until it is done. */
 export function daySummary(data: Data, day: string, today: string) {
-  const habits: Part = { value: 0, done: 0, total: 0 }, tasks: Part = { value: 0, done: 0, total: 0 }
+  const habits: Share = { value: 0, done: 0, total: 0 }, tasks: Share = { value: 0, done: 0, total: 0 }
   const leveled = { total: 0, target: 0, bonus: 0 }
   let extras = 0
   for (const h of day < today ? [...data.habits, ...data.pastHabits] : data.habits) {
@@ -225,10 +267,13 @@ export function daySummary(data: Data, day: string, today: string) {
     if (!r.must) { extras += done ? 1 : 0; continue }
     habits.total++; habits.value += done ? 1 : s.portion; habits.done += done ? 1 : 0
   }
-  for (const t of tasksOn(data.tasks, day, today)) { tasks.total++; if (t.doneDay === day) { tasks.done++; tasks.value++ } }
-  const all: Part = { value: habits.value + tasks.value, done: habits.done + tasks.done, total: habits.total + tasks.total }
+  for (const t of tasksOn(data.tasks, day, today)) { if (resting(data.tasks, t)) continue; tasks.total++; if (t.doneDay === day) { tasks.done++; tasks.value++ } }
+  const all: Share = { value: habits.value + tasks.value, done: habits.done + tasks.done, total: habits.total + tasks.total }
   return { habits, tasks, all, leveled, extras }
 }
+
+/** Days off have no share: what wasn't done on them isn't missing. */
+export const hasShare = (day: string) => !isHoliday(day)
 
 /** How many things were finished on each day. */
 export function activity(data: Data): Map<string, number> {
@@ -260,11 +305,13 @@ export function attention(data: Data, today: string): Attention[] {
   const soon = addDays(today, 7), out: (Attention & { rank: number })[] = []
   for (const t of data.tasks) {
     if (t.doneDay || t.persistent) continue
-    const add = (rank: number, why: string) => out.push({ kind: t.isProject ? 'project' : 'task', id: t.id, icon: t.icon, title: t.title, why, urgent: rank < 2, rank: rank - t.priority / 10 })
+    const forWhat = t.pending && waitingFor(data, t.pending), rest = t.pending ? `, pending${forWhat ? `: ${forWhat}` : ''}` : ''
+    const add = (rank: number, text: string) => { const why = text + rest; out.push({ kind: t.isProject ? 'project' : 'task', id: t.id, icon: t.icon, title: t.title, why, urgent: rank < 2, rank: rank - t.priority / 10 }) }
     const late = t.isProject ? !!t.day && t.day < today : placed(t, today).late
     if (late) add(0, `Overdue since ${nameDay(t.day!, today)}`)
     else if (t.isProject && t.day && t.day <= soon) add(1, `Due ${nameDay(t.day, today)}`)
     else if (t.priority === 3) add(2, t.day && t.span === 'day' ? `High priority, ${nameDay(t.day, today)}` : 'High priority, no day yet')
+    else if (reminded(t, today)) add(1.6, 'Reminder')
   }
   for (const g of data.goals) {
     const { status } = goalState(data, g, today)

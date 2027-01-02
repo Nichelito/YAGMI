@@ -20,7 +20,7 @@ Each screen has one job.
 | Where | Screen | What it is for |
 |---|---|---|
 | | Today | Any day: a greeting, the Day Score, habits as lines, tasks, the frog (the one thing of the day), the progress bar, momentum, the week and the month |
-| | Dashboard | What needs attention, balance between areas, momentum, days on fire, the Day Score of the last 3 months, activity |
+| | Dashboard | What needs attention, balance between areas, momentum, days on fire, the Day Score of the last 3 months, the Pomodoro rounds of the last 30 days, activity |
 | Activity | Projects | Tasks that hold steps, and persistent lists that never finish. A card shows the three open tasks that come first, and how many more there are |
 | Activity | Tasks | Every task in one list, in columns you choose. Press a column name to sort |
 | Activity | Calendar | Inbox, then day, week, month or the next three months. Drag tasks to a day or an hour |
@@ -28,7 +28,9 @@ Each screen has one job.
 | Structure | Goals | A number to reach by a date. Complete it, or go further with a next stage |
 | Structure | Habits | Add, arrange, fill in past days, streaks, totals and graphs |
 | Tools | Notes | Your own notes, last changed first, pinned ones on top. Simple formatting. The filter also shows those of tasks, projects, goals, habits or visions. Archive and trash are below the search |
+| Tools | Timers | One clock at a time: stopwatch, timer or a routine of steps. Linked to anything, it writes down the time spent. The logs are the fourth tab |
 | Tools | Journal | Entries that answer the questions of a template. Two earlier sentences on top, squares for the last 18 weeks, and a list to filter, sort, group and search, with an archive and a trash |
+| Top right | Holiday mode | The palm tree: pauses habits, streaks and momentum until it is pressed again |
 | Top right | Settings | Name, theme, dates and times, areas, colours, menu, backup |
 
 Across the app: a press opens an item and shows what it is linked to, a right-click (or holding, on a phone) edits it. Projects, Tasks, Goals, Habits and Journal share one bar to filter, sort, group and save views. Dark and light theme, emoji with search, sound in three levels, animation that can be turned off, works offline after the first visit.
@@ -37,9 +39,6 @@ Across the app: a press opens an item and shows what it is linked to, a right-cl
 
 The order of work is in [handoff.md](handoff.md).
 
-- **Timers**, under Tools: countdown, stopwatch, intervals (Pomodoro, Tabata, box breathing, your own)
-- **Routines:** steps that guide from one to the next, each with its own time if wanted
-- **Holiday mode:** a pause without harm to streaks and momentum
 - **Achievements**
 - **Exercise:** workouts with sets, repetitions and weights
 - **Encryption** of the space, first with a passphrase on the device, later perhaps with a hosted sync. Turning it on must not mean starting over
@@ -86,3 +85,31 @@ The order of work is in [handoff.md](handoff.md).
 - **On a phone, the main thing comes first:** habits before their charts, the day before the inbox.
 - **Data from before version 5** came from early tests and isn't read any more. From then on, everything entered survives every update.
 - **Ready for sync:** every record has a unique id and a last-edited time, and deletions are kept as markers. When two copies differ, the latest edit wins.
+
+### Timers
+
+- **One clock in the whole app.** Stopwatch, timer or routine, running, paused or waiting for an answer. Going to another clock tab, or starting one from an item, is blocked by a message with only OK. Logs stays open. A small clock in the top bar shows it on every page.
+- **Time goes by the clock on the wall,** so it is right after closing the app, sleeping or reloading. A session counts for the day it started. Coming back to a running one offers "Go to Timer" and "Stay here".
+- **Three places for the buttons:** on the left what throws the time away (Reset, Delete), which asks first. In the middle start and pause. On the right Lap while a stopwatch runs, Skip while a routine runs, and Finish on pause.
+- **Stopwatch:** grows from 0s00 to hours, in hundredths. It can ring every so often, which is off to start with. **Timer:** typed on a number pad that fills up from the seconds, so 8000 is 80 minutes.
+- **Nothing is logged by itself.** At the end, one window shows what will be added to each linked item, as an addition ("Today 20 → 85 min"), with Save and Discard. Time units are filled in, other amounts are asked for, and a habit without an amount can be ticked.
+- **Without a link, nothing can be saved,** except for a Pomodoro, because the Dashboard counts it. A timer or a routine that ends without a link only offers Stop, +1:00 (timer) and Link it.
+- **Links:** several for one clock, before, during and at the end. Each item gets its own time, the session counts once. The time of a step also shows on its project, goal and vision, never twice. The linking window offers the five most used, then the five most pressing, then a search in everything open, and a way to create something. Finished things aren't offered.
+- **Ringing** goes on until it is answered, for at most 5 minutes. Timers ring even when the sounds of the app are off. The choice is 20 sounds made in code, no sound, or one's own files, cut to 30 seconds and made smaller.
+- **Routines** are steps in a row. A step has a name, an emoji, a colour, a time or none, a sound for when it starts, links, and whether it waits for Continue at its end. A Repeat box does what is in it several times, with a rest between if wanted, and can hold one more Repeat box. While it runs, the clock has the colour and the emoji of the step.
+- **Breaks count** as time spent. Waiting for Continue doesn't, and neither does what is skipped. A skipped focus step is no Pomodoro round.
+- **Ready-made:** one Pomodoro round (25 + 5) and a full Pomodoro (four rounds, the last break is 15, each round waits for Continue) are fixed: only emoji and colour change, and they can be hidden. Tabata (5 sets of 8 × 20 + 10 seconds, a minute between the sets) and box breathing (8 × 4 × 4 seconds) start with 10 seconds to get ready, and can be changed or deleted.
+- **Groups** hold routines. There are none until one is made, and deleting one keeps its routines. The two Pomodoros stay above the line.
+- **Logs** can be added, changed and deleted by hand. When that would change a habit or a goal, a message says what it does, and offers to change only the log. Logs of something deleted stay, with its name.
+
+### Pending
+
+- **A task or a project can be pending:** waiting for something, in words or another item, with a reminder date if wanted. It carries ⏳ and keeps its place, but doesn't count for the day, unless it gets done. It shows on its day, when overdue, and from its reminder on. The steps of a pending project rest with it.
+- When what it waits for is finished or deleted, it opens again, with a message. If its day has passed, it is overdue. The days it waited never count against a past day.
+- A pending task can't be the frog. Trying says so, and offers to make it active.
+
+### Holiday mode
+
+- A switch, without dates. From the day it is pressed until the day it is pressed again, both included, no habit is due, and momentum, streaks and days on fire stand still. What is done anyway counts. Pressed twice on one day, it never happened.
+- A week or a month with a holiday in it can't be missed, and "every few days" waits. Goals leave those days out of their pace.
+- Tasks go on as always, overdue ones too. The day has no progress bar, and its share is left out of the week and the month, with a small palm tree instead.

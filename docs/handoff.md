@@ -1,6 +1,6 @@
 # Handoff
 
-Written on January 2, 2027, for whoever continues this project, human or AI. The code it describes is version 0.4.1.
+Written on January 2, 2027, for whoever continues this project, human or AI. The code it describes is version 0.5.0.
 
 Read this first, then [requirements.md](requirements.md), which holds the screens, the rules and the decisions. When something changes, update these two files, so that they stay true.
 
@@ -8,15 +8,12 @@ The previous AI wrote both the code and this document. Take what is said here ab
 
 ## The plan, in this order
 
-The owner of the project, Nichelito, set this sequence on January 2, 2027. The journal and the notes are finished. **The next step is step 1, the timers.** None of these has been discussed in detail: ask first, build after the green light.
+The owner of the project, Nichelito, set this sequence on January 2, 2027. The timers, the routines and holiday mode are built since 0.5.0, together with pending tasks, which were added to the plan that day. **First hear what Nichelito says about 0.5.0. After that, the next step is Achievements.** None of what follows has been discussed in detail: ask first, build after the green light.
 
-1. **Timers**, under Tools: countdown, stopwatch, intervals (Pomodoro, Tabata, box breathing, your own). The idea that time could count towards a habit, such as "Deep work, 90 min", was mentioned, not agreed.
-2. **Routines:** several steps in a row that guide from one to the next, each with its own time if wanted. For example a morning routine: stretch 5 min, meditate 10 min, write 15 min. Probably a part of the timers, so **design steps 1 and 2 together**, even if they are built one after the other.
-3. **Holiday mode:** a pause for some days, in which streaks and momentum don't suffer.
-4. **Achievements**
-5. **Exercise:** plan and record workouts, with sets, repetitions and weights.
-6. **Encryption** of the vault
-7. **Android, then sync** between devices (perhaps a hosted, encrypted one), then other users
+1. **Achievements**
+2. **Exercise:** plan and record workouts, with sets, repetitions and weights.
+3. **Encryption** of the vault
+4. **Android, then sync** between devices (perhaps a hosted, encrypted one), then other users
 
 Still wanted for the browser version, from an early audit: settings that come along to a new device, a life statement in a backup that isn't lost when a name was typed first, and a way back to exactly what a backup holds. The Linux app solves all three with vaults and dated copies.
 
@@ -42,12 +39,13 @@ How it came to be:
 | 0.3.1 | Says once that the app was updated. Made to try the update with one press from 0.3.0 |
 | 0.4.0 | After Nichelito tried 0.3.1 and confirmed everything, one-press update and sounds included: archive and trash for journal entries, colours in the list, signs on hover, types that can be duplicated, hidden, deleted and dragged, a red * on mandatory fields, warnings before anything is gone for good |
 | 0.4.1 | Every field with a limit counts down what is left to write |
+| 0.5.0 | Timers, routines and logs, pending tasks, holiday mode |
 
 ### What was tested, and what wasn't
 
 Tested in Chrome, on a computer and at phone size: every feature, both themes, working offline, moving a backup to another browser, updating from the version before with data in it, failed saves, unreadable entries, and five years of data on a slowed down computer.
 
-Never tested: Firefox, Safari, a real phone and screen readers. No sound was ever heard by the AI that made it: the tests only count the notes that are played. Nichelito confirmed them on a real Linux Mint.
+Never tested: Firefox, Safari, a real phone and screen readers. No sound was ever heard by the AI that made it: the tests only count the notes that are played. Nichelito confirmed those of the app on a real Linux Mint, and chose the first eight sounds of the timers from samples. The other twelve were in the samples too, and all were to be included.
 
 ## What Nichelito said about the frog release
 
@@ -78,6 +76,35 @@ What was agreed for 0.3.0, and the reasons.
 - A note's formatting is stored as Markdown in its text. The first line is the title.
 - A deleted habit stays in the history, so its notes go to the archive. Notes on other deleted things go to the trash.
 - **Moving to the trash never asks, deleting for good always does** (`sure` in `src/app-context.ts`).
+
+## Timers, pending tasks and holiday mode
+
+What was agreed for 0.5.0 is in [requirements.md](requirements.md). The reasons, and what was considered and dropped:
+
+- **Time tracking is not a mode,** and routines and sequences are the same thing. So there are three kinds of clock and the logs.
+- **One clock at a time was Nichelito's choice,** against the suggestion of one of each kind. The message that blocks has only OK, on purpose: no shortcut to finish the other one.
+- **"Keep it without a link" was dropped** as useless. Only a Pomodoro can be saved that way, and even that is asked, because a timer can run out without any work being done.
+- **Breaks count as time.** They are a part of the work, as in Tabata.
+- **Skipped time doesn't count.** It was considered for writing down what was done outside of the app. A log by hand is the way for that, also for Pomodoro rounds and earlier days.
+- **Deleting, changing or adding a log by hand always says what it does to a habit or goal,** with a way to touch only the log. A log remembers what it added (`amount` of each link), so exactly that is taken off again.
+- **Finished things are not offered** when linking.
+- **Overdue stays overdue,** in holiday mode and after having been pending. Nichelito: that is what it is.
+- **Holiday mode has no dates and can't be backdated.** It is a switch. The day it is switched on and the day it is switched off are both free.
+- Journal entries as steps of a routine were offered and dropped.
+
+**How the clock works:** one record with the id `now` in the table `clock`. Nothing in it ticks. `upTo` in `src/logic/clock.ts` works out from the time of day where it is, so closing the app, sleeping or a slow tab change nothing. `ClockHost.tsx` is on every page: it listens to the beat of `tick.ts`, writes down when a step is over, rings, and opens the question at the end. A worker gives the beat, because browsers slow down the timers of pages in the background.
+
+**How a log changes things:** `difference` in `src/logic/timelogs.ts` compares two versions of a log and gives what has to be added where. Goals hold where they stand on a day, not what was added, so later days are raised along with it (`goalAfter`).
+
+**Pending** is a field of the task. Whether it counts is always asked through `resting`, which also looks at its project. When what it waits for is finished, `settleWaiting` opens it, and remembers what it was, so that unticking that on the same day lets it wait again.
+
+**Holiday mode** is known everywhere through `isHoliday` in `src/logic/holiday.ts`, like the first day of the week. It is set when the data is put together in `src/db.ts`. Anything that keeps a result about days has to look at `holidays()` too.
+
+**Own sounds** are like pictures: a table of their own that is only read when needed, and ordinary files in the folder `sounds` of a vault, so the dated copies stay small. `ringtone.ts` makes them: one channel, Opus in an Ogg file, or a larger WAV where the browser can't do that.
+
+**What it can't do:** ring while the app is closed, or reliably while a phone is locked. The Android app should solve that. Two tabs of the browser version both ring. A project that is pending shows its reminder on the Dashboard, because projects are never on Today.
+
+**Never tested:** the message outside of the window in the Linux app, whether a phone keeps its screen on, and how all of it sounds.
 
 ## The Linux app
 
@@ -140,13 +167,17 @@ React and TypeScript, built with Vite. The data is in IndexedDB through Dexie. N
 | `src/ListBar.tsx` | Filter, sort, group and views |
 | `src/logic/journal.ts`, `Journal.tsx`, `JournalWindows.tsx` | Templates and their texts, the page, and every window of the journal |
 | `src/Writing.tsx`, `NotePop.tsx`, `Notes.tsx` | The editor (Tiptap, only loaded when something is written), notes on an item, and the page |
+| `src/logic/clock.ts`, `routines.ts`, `timelogs.ts`, `holiday.ts` | The rules of the clock, of routines, of logs and of holiday mode. Pending is in `plan.ts` |
+| `src/Timers.tsx`, `ClockWindows.tsx`, `ClockHost.tsx` | The page, every window of the timers, and what keeps the clock going on all pages |
+| `src/LogParts.tsx`, `LinkPick.tsx`, `TimeSpent.tsx`, `Pending.tsx` | What a log adds and the questions about it, choosing what to link, the graph on an item, and waiting |
+| `src/sounds.ts`, `SoundPick.tsx`, `ringtone.ts`, `tick.ts` | The 20 sounds and the ringing, choosing one, making one of a file, and the beat |
 | `src/feedback.ts` | All sounds and celebrations. `listenForTaps` gives every button its quiet sound |
 | `src/examples.ts`, `greetings.ts` | The examples in name fields, and the sentences on top of Today |
 | `src/ui.tsx`, `press.ts`, `style.css` | Shared controls, clicking, holding and dragging, and the look |
 | Other files in `src/` | One per page or part, named after it |
 | `scripts/emoji.mjs` | Makes the emoji lists in `src/emoji/` |
 
-The data is at version 7. Versions before 5 were only used for trying things out and are not converted: the app starts empty instead, and says that such a backup is too old. From version 5 on, data is converted, never dropped. A change to it needs an upgrade in `src/db.ts`, and the same one in `upgrade` in `src/logic/backup.ts` and in `desktop/vault.cjs`. The browser's database itself counts separately and is at 8.
+The data is at version 8. Versions before 5 were only used for trying things out and are not converted: the app starts empty instead, and says that such a backup is too old. From version 5 on, data is converted, never dropped. A change to it needs an upgrade in `src/db.ts`, and the same one in `upgrade` in `src/logic/backup.ts` and in `desktop/vault.cjs`. The browser's database itself counts separately and is at 9.
 
 Every entry is checked when it is read (`readable` in `src/logic/backup.ts`). One that doesn't fit is left out, not deleted, and goes along separately in a backup. So when an entry gets a new field, change the check with it, or everything seems to be gone.
 
@@ -160,7 +191,7 @@ npm run build            # what gets published
 tests/browser/run.sh     # the whole app in Chrome, needs Python with Playwright
 ```
 
-The browser tests build the version before, fill it with sample data, update it, and then use the app like a person would. They compare each step with `tests/browser/expected`, and fail if anything differs. A line that starts with `!!` is a step that failed. They always take place on December 31, 2026, whatever the day is.
+The browser tests build the version before, fill it with sample data, update it, and then use the app like a person would. They compare each step with `tests/browser/expected`, and fail if anything differs. A line that starts with `!!` is a step that failed. They always take place on December 31, 2026, whatever the day is. `YAGMI_TEST_ONLY=timers` runs only one of them.
 
 After a change that is meant to work differently, run them with `YAGMI_TEST_RECORD=1` and read what changed in `expected`. The path to Chrome can be set with `CHROME`.
 
@@ -190,4 +221,7 @@ Facts that cost time once:
 - Moving a habit to another group during a drag changes the heights. The next group then slid under a pointer that stood still, went back and forth, and could break the page. Every group now grows and shrinks by one line, and nothing changes while the pointer stands still.
 - The message that answers a question to the Linux window and the messages it sends by itself can arrive in any order. A late "Checking…" covered the result of an update.
 - A window that opens right after something was saved may not see it yet, because the data comes in a moment later. The Day Score was empty that way. Pass along what was just saved.
+- Moving an element to another place in the page closes a panel that is inside of it. A panel that can move its own row needs `apart` (`PopButton`).
+- A button that was clicked keeps the focus, and then gets the Enter and the space bar that were meant for the page. See `elsewhere` in `Timers.tsx`.
+- A test of the Linux app looked for a copy of "January 2" and failed on the next January 2. Tests need the year.
 - The editor's own `focus()` waits for the next frame, and fast typing then lands in the field before. `editor.view.focus()` is immediate.

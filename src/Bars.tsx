@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react'
-import { addDays, dayLetters, daySummary, monthEnd, monthOf, range, shortDate, trendOf, weekOf, type Part } from './logic'
+import { addDays, dayLetters, daySummary, isHoliday, monthEnd, monthOf, range, shortDate, trendOf, weekOf, type Share } from './logic'
 import { useApp } from './app-context'
 import { lineFor, rankOf } from './messages'
 import { usePrefs } from './prefs'
@@ -8,7 +8,7 @@ import { usePrefs } from './prefs'
 export const heat = (share: number) => `oklch(${(0.45 + 0.37 * share).toFixed(3)} ${(0.15 + 0.07 * share).toFixed(3)} ${(266 - 118 * share).toFixed(1)})`
 
 type Leveled = { total: number; target: number; bonus: number }
-function Bar({ part, name, leveled }: { part: Part; name?: string; leveled?: Leveled }) {
+function Bar({ part, name, leveled }: { part: Share; name?: string; leveled?: Leveled }) {
   const share = part.total ? part.value / part.total : 0, gold = leveled?.total ? leveled : null
   return (
     <div className="bar" data-empty={share === 0} data-full={part.total > 0 && part.done === part.total} style={{ '--share': share, '--now': heat(share) } as CSSProperties}>
@@ -27,6 +27,8 @@ function Bar({ part, name, leveled }: { part: Part; name?: string; leveled?: Lev
 export function DayBars({ day }: { day: string }) {
   const { data, today } = useApp(), { bar } = usePrefs()
   const s = daySummary(data, day, today)
+  // A day off has nothing to fill up.
+  if (isHoliday(day)) return null
   if (bar === 'split') return (
     <div className="bars">
       {s.habits.total > 0 && <Bar name="Habits" part={s.habits} leveled={s.leveled} />}
@@ -40,10 +42,11 @@ export function DayBars({ day }: { day: string }) {
 /** The week as seven columns and the month as a row of dots, each day in the colour of how complete it was. */
 export function Stretch({ day, onPick }: { day: string; onPick?: (day: string) => void }) {
   const { data, today, points } = useApp(), first = points[0]?.day ?? today
-  const share = (d: string) => { if (d > today) return null; const s = daySummary(data, d, today).all; return s.total && (d >= first || s.done) ? s.value / s.total : null }
+  const share = (d: string) => { if (d > today || isHoliday(d)) return null; const s = daySummary(data, d, today).all; return s.total && (d >= first || s.done) ? s.value / s.total : null }
+  const off = (d: string) => d <= today && isHoliday(d)
   const week = range(weekOf(day), addDays(weekOf(day), 6)).map(d => ({ d, v: share(d) })), month = range(monthOf(day), monthEnd(day)).map(d => ({ d, v: share(d) }))
   const mean = (l: { v: number | null }[]) => { const k = l.filter(x => x.v !== null); return k.length ? `${Math.round((100 * k.reduce((s, x) => s + x.v!, 0)) / k.length)}%` : '–' }
-  const says = (d: string, v: number | null) => `${shortDate(d)}: ${v === null ? 'nothing planned' : `${Math.round(v * 100)}%`}`
+  const says = (d: string, v: number | null) => `${shortDate(d)}: ${isHoliday(d) && d <= today ? 'holiday' : v === null ? 'nothing planned' : `${Math.round(v * 100)}%`}`
   return (
     <div className="stretch">
       <figure>
@@ -51,7 +54,7 @@ export function Stretch({ day, onPick }: { day: string; onPick?: (day: string) =
         <div className="week-columns">
           {week.map(({ d, v }) => (
             <button key={d} disabled={!onPick} data-now={d === today} aria-pressed={!!onPick && d === day} title={says(d, v)} aria-label={says(d, v)} onClick={() => onPick?.(d)}>
-              <span><i style={{ height: `${v ? Math.max(8, v * 100) : 0}%`, background: heat(v ?? 0) }} /></span>{dayLetters(d)[0]}
+              <span data-off={off(d)}>{off(d) && <b aria-hidden="true">🌴</b>}<i style={{ height: `${v ? Math.max(8, v * 100) : 0}%`, background: heat(v ?? 0) }} /></span>{dayLetters(d)[0]}
             </button>
           ))}
         </div>
@@ -59,7 +62,7 @@ export function Stretch({ day, onPick }: { day: string; onPick?: (day: string) =
       <figure>
         <figcaption>This month <strong>{mean(month)}</strong></figcaption>
         <div className="month-dots">
-          {month.map(({ d, v }) => <button key={d} disabled={!onPick} data-now={d === today} title={says(d, v)} aria-label={says(d, v)} onClick={() => onPick?.(d)}><i style={v ? { background: heat(v), opacity: 0.35 + 0.65 * v } : undefined} /></button>)}
+          {month.map(({ d, v }) => <button key={d} disabled={!onPick} data-now={d === today} title={says(d, v)} aria-label={says(d, v)} onClick={() => onPick?.(d)}>{off(d) && <b aria-hidden="true">🌴</b>}<i hidden={off(d)} style={v ? { background: heat(v), opacity: 0.35 + 0.65 * v } : undefined} /></button>)}
         </div>
       </figure>
     </div>

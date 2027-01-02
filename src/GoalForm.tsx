@@ -13,7 +13,7 @@ const inMonths = (today: string, n: number) => addDays(addMonths(today, n), Numb
 export function GoalForm({ goal, preset = {} }: { goal: Goal | null; preset?: Preset }) {
   const { data, today, back, notify } = useApp(), example = useExample('goals')
   const [f, set] = useState({
-    name: goal?.name ?? '', unit: goal?.unit ?? '', from: String(goal?.from ?? 0), target: goal ? String(goal.target) : '', due: goal?.due ?? inMonths(today, 3), visionId: goal?.visionId ?? preset.visionId ?? null,
+    name: goal?.name ?? preset.name ?? '', unit: goal?.unit ?? '', from: String(goal?.from ?? 0), target: goal ? String(goal.target) : '', due: goal?.due ?? inMonths(today, 3), visionId: goal?.visionId ?? preset.visionId ?? null,
     override: goal?.override ?? false, icon: goal?.icon ?? '', color: goal?.color ?? '', areaId: goal?.areaId ?? null, note: '',
   })
   const put = (c: Partial<typeof f>) => set(old => ({ ...old, ...c })), a = readNumber(f.from), b = readNumber(f.target), fed = goal && data.habits.filter(h => feedsNow(h, goal.id)), later = !!goal?.stages.length
@@ -24,7 +24,7 @@ export function GoalForm({ goal, preset = {} }: { goal: Goal | null; preset?: Pr
     e.preventDefault()
     if (!f.name.trim() || problem || a === null || b === null) return
     const { note: text, ...rest } = f
-    saving(async () => attachNote({ table: 'goals', id: await saveGoal(goal, { ...rest, name: f.name.trim(), unit: f.unit.trim(), from: a, target: b }, data.habits, today) }, text))
+    saving(async () => { const link = { table: 'goals' as const, id: await saveGoal(goal, { ...rest, name: f.name.trim(), unit: f.unit.trim(), from: a, target: b }, data.habits, today) }; await attachNote(link, text); preset.then?.(link) })
   }
   const remove = () => { void dropItem('goals', goal!.id, true); notify({ text: `Deleted “${goal!.name}”`, undo: () => void dropItem('goals', goal!.id, false) }) }
   return (

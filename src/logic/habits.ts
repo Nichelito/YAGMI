@@ -1,4 +1,5 @@
 import { addDays, daysBetween, monthEnd, monthOf, range, weekday, weekOf } from './dates'
+import { anyHoliday, holidays, isHoliday } from './holiday'
 import type { Checkin, Every, Habit, Level, Measure, Rule } from './types'
 
 /** The checkins of one habit, by day. */
@@ -77,6 +78,8 @@ const beginOf = (h: Habit, r: Rule, first: string) => (r === h.rules[0] ? first 
 /** How often it is needed in a period, less what was already over when the rule began. */
 function needed(r: Rule, p: { start: string; end: string }, begin: string): number {
   if (r.every.kind !== 'week' && r.every.kind !== 'month') return 0
+  // A week or a month with a holiday in it can be completed, but not missed.
+  if (anyHoliday(p.start, p.end)) return 0
   if (isTotal(r)) return begin <= p.start ? 1 : 0
   const gone = begin > p.start ? range(p.start, addDays(begin, -1)).filter(d => isSlot(r.every, d)).length : 0
   return Math.max(0, r.every.times - gone)
@@ -104,10 +107,11 @@ export function standing(h: Habit, own: Own, day: string): Standing {
   const level = entry?.level ?? 0
   const partial = m && amount > 0 ? Math.min(0.99, amount / floorOf(m)) : 0
   const base = { level, amount, portion: level ? 1 : partial, progress: null }
-  if (e.kind === 'day') { const on = started && isSlot(e, day); return { ...base, shown: on, due: on } }
+  const off = isHoliday(day)
+  if (e.kind === 'day') { const on = started && isSlot(e, day); return { ...base, shown: on, due: on && !off } }
   if (e.kind === 'every') {
     const last = lastDone(own, addDays(day, -1), first), on = started && (!last || daysBetween(last, day) >= e.n)
-    return { ...base, shown: on, due: on }
+    return { ...base, shown: on, due: on && !off }
   }
   const p = periodOf(e, day)!, before = day > p.start ? range(p.start, addDays(day, -1)) : []
   const slotsLeft = range(day, p.end).filter(d => isSlot(e, d)).length, need = needed(r, p, begin)
@@ -135,16 +139,16 @@ function lastDone(own: Own, until: string, from: string): string | null {
 /** What one day meant for a habit: `gain` and `miss` are shares of a normal step of momentum. */
 interface Step { day: string; must: boolean; counts: boolean; gain: number; miss: number; met: boolean; broke: boolean }
 const GAIN = [0, 0.5, 1, 1.5]
-const walks = new WeakMap<Own, { h: Habit; today: string; steps: Step[] }>()
+const walks = new WeakMap<Own, { h: Habit; today: string; off: unknown; steps: Step[] }>()
 /** Goes through a habit's life day by day. Momentum and streaks both need it, so the last walk is kept. */
 export function walk(h: Habit, own: Own, today: string): readonly Step[] {
   const known = walks.get(own)
-  if (known && known.h === h && known.today === today) return known.steps
+  if (known && known.h === h && known.today === today && known.off === holidays()) return known.steps
   const steps = walkAll(h, own, today)
-  walks.set(own, { h, today, steps })
+  walks.set(own, { h, today, off: holidays(), steps })
   return steps
 }
-/** Today can only add, because it isn't over. */
+/** Today can only add, because it isn't over. Neither can a holiday take anything away. */
 function walkAll(h: Habit, own: Own, today: string): Step[] {
   const first = firstDay(h, own), end = h.endDay && h.endDay <= today ? addDays(h.endDay, -1) : today, out: Step[] = []
   let rule: Rule | null = null, count = 0, sum = 0, last: string | null = null, met = false, missFrom = first
@@ -159,7 +163,7 @@ function walkAll(h: Habit, own: Own, today: string): Step[] {
       if (r !== rule && e.kind === 'every') missFrom = begin
       rule = r
     }
-    const entry = own.get(day), level = entry?.level ?? 0, over = day < today
+    const entry = own.get(day), level = entry?.level ?? 0, off = isHoliday(day), over = day < today && !off
     const s: Step = { day, must: r.must, counts: !!entry, gain: 0, miss: 0, met: false, broke: false }
     if (isTotal(r)) {
       const was = sum
@@ -172,9 +176,10 @@ function walkAll(h: Habit, own: Own, today: string): Step[] {
       s.gain = GAIN[level]
       if (e.kind === 'day') {
         if (level) s.met = true
-        else if (isSlot(e, day)) { s.counts = true; if (over) { if (!entry) s.miss = 1; s.broke = true } }
+        else if (isSlot(e, day) && !off) { s.counts = true; if (over) { if (!entry) s.miss = 1; s.broke = true } }
       } else if (e.kind === 'every') {
         if (level) { last = day; missFrom = addDays(day, e.n); s.met = true }
+        else if (off) missFrom = addDays(missFrom, 1)
         else if (over && daysBetween(missFrom, day) === grace(e.n)) { s.counts = true; s.miss = 1; s.broke = true; missFrom = addDays(missFrom, e.n) }
         else if (!over && (!last || daysBetween(last, day) >= e.n)) s.counts = true
       } else {
@@ -229,9 +234,11 @@ export function trendOf(points: Point[]): Trend {
   return n > 4 && falls(n - 2) && falls(n - 3) && falls(n - 4) ? 'down' : 'flat'
 }
 export const FIRE = 90
+/** Holidays are stepped over: they neither add to it nor end it. */
 export function fireDays(points: Point[]): { current: number; best: number; total: number } {
   let run = 0, best = 0, total = 0
   for (const p of points) {
+    if (isHoliday(p.day)) continue
     if (p.value >= FIRE) { total++; best = Math.max(best, ++run) } else run = 0
   }
   return { current: run, best, total }
@@ -263,6 +270,7 @@ export function habitRate(h: Habit, own: Own, today: string, days = 30): number 
   let want = 0, got = 0
   for (const day of range(first > from ? first : from, today)) {
     const r = ruleOn(h, day), e = r.every, entry = own.get(day), done = entry?.level ? 1 : 0
+    if (!done && isHoliday(day)) continue
     if (e.kind === 'day') {
       if (!isSlot(e, day)) continue
       if (day < today || done) { want++; got += done }

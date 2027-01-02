@@ -1,5 +1,6 @@
 // Small shared pieces, so that every menu, date, window and field in the app looks and behaves the same.
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ComponentProps, type CSSProperties, type FormEvent, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { addDays, addMonths, COLORS, dayLetters, goalIcon, monthName, monthOf, nameDay, range, shortDate, toDate, weekOf, type Data } from './logic'
 import { spotOf, useApp, type Spot } from './app-context'
 import { fromHsv, paint, readHex, toHsv } from './colors'
@@ -33,18 +34,23 @@ export function Pop({ at, onClose, className = '', label, children }: { at: Spot
   return <div ref={ref} popover="auto" className={`pop ${className}`} role="dialog" aria-label={label} tabIndex={-1}>{children}</div>
 }
 
-/** A button that opens a panel. Pressing it again closes the panel. */
-export function PopButton({ label, className = '', panel = '', button, children, ...rest }: {
-  label: string; className?: string; panel?: string; button: ReactNode; children: (close: () => void) => ReactNode; 'aria-current'?: 'page'
+/**
+ * A button that opens a panel. Pressing it again closes the panel. `apart` keeps the panel open when the row of the button
+ * moves to another place meanwhile, because then it isn't part of that row.
+ */
+export function PopButton({ label, className = '', panel = '', button, children, apart = false, ...rest }: {
+  label: string; className?: string; panel?: string; button: ReactNode; children: (close: () => void) => ReactNode; apart?: boolean; 'aria-current'?: 'page'
 }) {
   const [at, setAt] = useState<Spot | null>(null)
-  const wasOpen = useRef(false)
+  const wasOpen = useRef(false), self = useRef<HTMLButtonElement>(null)
+  const shown = at && <Pop at={at} onClose={() => setAt(null)} className={panel} label={label}>{children(() => setAt(null))}</Pop>
   return (
     <>
-      <button type="button" className={className} aria-label={label} title={label} aria-expanded={!!at} {...rest}
+      <button ref={self} type="button" className={className} aria-label={label} title={label} aria-expanded={!!at} {...rest}
         onPointerDown={() => { wasOpen.current = !!at }}
         onClick={e => { setAt(wasOpen.current ? null : spotOf(e.currentTarget)); wasOpen.current = false }}>{button}</button>
-      {at && <Pop at={at} onClose={() => setAt(null)} className={panel} label={label}>{children(() => setAt(null))}</Pop>}
+      {/* Behind an open window, nothing outside of it can be used. */}
+      {shown && apart ? createPortal(shown, self.current?.closest('dialog') ?? document.body) : shown}
     </>
   )
 }
@@ -142,11 +148,11 @@ export function MonthPanel({ value, max, onPick }: { value: string | null; max?:
   )
 }
 /** A date button with a small calendar. */
-export function DayPicker({ value, onPick, label, none = 'Pick a day' }: { value: string | null; onPick: (day: string) => void; label: string; none?: string }) {
+export function DayPicker({ value, onPick, label, none = 'Pick a day', max }: { value: string | null; onPick: (day: string) => void; label: string; none?: string; max?: string }) {
   const { today } = useApp(), name = value && nameDay(value, today)
   return (
     <PopButton label={label} className={`pick ${value ? 'chosen' : ''}`} panel="calendar-pop" button={<span>{name ? name[0].toUpperCase() + name.slice(1) : none}</span>}>
-      {close => <MonthPanel value={value} onPick={d => { onPick(d); close() }} />}
+      {close => <MonthPanel value={value} max={max} onPick={d => { onPick(d); close() }} />}
     </PopButton>
   )
 }
@@ -265,6 +271,7 @@ export const TextField = ({ value, maxLength, className = '', ...rest }: Compone
 export const SIGNS = {
   archive: 'M4 4.5h16v4H4zM5.5 8.5v11h13v-11M10 12.5h4', trash: 'M4.5 6.5h15M9.5 6.5v-2h5v2M6.5 6.5l.9 13h9.2l.9-13M10 10.5v5.5M14 10.5v5.5', copy: 'M8.5 8.5h11v11h-11zM15.5 8.5v-4h-11v11h4',
   hide: 'M3 12s3.3-6 9-6 9 6 9 6-3.3 6-9 6-9-6-9-6ZM12 9.4a2.6 2.6 0 1 0 0 5.2 2.6 2.6 0 0 0 0-5.2M4.5 19.5l15-15', back: 'M8.5 5 4.5 9l4 4M4.5 9h9.5a5 5 0 0 1 0 10H9', dots: 'M5.5 12h.01M12 12h.01M18.5 12h.01',
+  watch: 'M12 7.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13M12 11v3.2M10 3.5h4M12 3.5v4', bell: 'M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15zM10 20.5h4', plus: 'M12 5v14M5 12h14', close: 'M6.5 6.5l11 11M17.5 6.5l-11 11', erase: 'M9 5.5h11.5v13H9L3 12zM12 9.5l5 5M17 9.5l-5 5',
 }
 /** A small button with a sign. Red is only for what deletes. */
 export const Sign = ({ sign, name, onClick, red = false, disabled = false }: { sign: keyof typeof SIGNS; name: string; onClick: () => void; red?: boolean; disabled?: boolean }) =>
